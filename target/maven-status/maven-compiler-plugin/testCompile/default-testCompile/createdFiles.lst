@@ -11,6 +11,7 @@ ph\com\guanzongroup\cas\po\validator\PurchaseOrderValidatorTest.class
 ph\com\guanzongroup\cas\po\controller\PurchaseOrderProceduresTest.class
 ph\com\guanzongroup\cas\po\controller\TestKit.class
 ph\com\guanzongroup\cas\po\integration\PurchaseOrderGeneralIT.class
+ph\com\guanzongroup\cas\po\controller\PurchaseOrderReceivingCheckTest.class
 ph\com\guanzongroup\cas\po\controller\PurchaseOrderSuggestionsTest$TestPO.class
 ph\com\guanzongroup\cas\po\controller\PurchaseOrderRemoveDetailTest$1.class
 ph\com\guanzongroup\cas\po\validator\PurchaseOrderValidatorTest$1.class

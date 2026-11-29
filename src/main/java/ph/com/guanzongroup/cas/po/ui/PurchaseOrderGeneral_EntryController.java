@@ -79,6 +79,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.guanzon.appdriver.agent.ShowDialogFX;
 import org.guanzon.appdriver.agent.ShowMessageFX;
+import org.guanzon.appdriver.agent.screen.ScreenFooter;
 import org.guanzon.appdriver.agent.screen.ScreenAccess;
 import org.guanzon.appdriver.base.CommonUtils;
 import org.guanzon.appdriver.base.GRiderCAS;
@@ -269,11 +270,8 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
     }
 
     private void loadRecordSearch() {
-        try {
-            lblSource.setText(po().Master().Company().getCompanyName());
-        } catch (GuanzonException | SQLException ex) {
-            Logger.getLogger(PurchaseOrderGeneral_EntryController.class.getName()).log(Level.SEVERE, null, ex);
-        }
+        //footer: the company this screen works with (standard for every transaction screen)
+        ScreenFooter.showCompany(lblSource, poApp, psCompanyID);
     }
 
     private void initAll() {

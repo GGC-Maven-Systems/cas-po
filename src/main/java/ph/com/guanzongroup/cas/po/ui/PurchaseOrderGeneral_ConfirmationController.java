@@ -70,6 +70,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.guanzon.appdriver.agent.ShowDialogFX;
 import org.guanzon.appdriver.agent.ShowMessageFX;
+import org.guanzon.appdriver.agent.screen.ScreenFooter;
 import org.guanzon.appdriver.agent.screen.ScreenAccess;
 import org.guanzon.appdriver.base.CommonUtils;
 import org.guanzon.appdriver.base.GRiderCAS;
@@ -261,12 +262,8 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
     }
 
     private void loadRecordSearch() {
-        try {
-            lblSource.setText(po().Master().Company().getCompanyName());
-        } catch (GuanzonException | SQLException ex) {
-            Logger.getLogger(PurchaseOrderGeneral_ConfirmationController.class.getName()).log(Level.SEVERE, null, ex);
-        }
-
+        //footer: the company this screen works with (standard for every transaction screen)
+        ScreenFooter.showCompany(lblSource, poApp, psCompanyID);
     }
 
     private void initAll() {
@@ -1743,6 +1740,38 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                 }
             }
         }
+    }
+
+    /**
+     * Opens a purchase order picked in cas-app's system monitor, as a
+     * double-click on it in the list does. Runs after initialize()'s own setup.
+     */
+    public void retrieveBySystemMonitor(String fsTransNo) {
+        Platform.runLater(() -> {
+            try {
+                poJSON = po().InitTransaction();
+                if ("success".equals((String) poJSON.get("result"))) {
+                    poJSON = po().OpenTransaction(fsTransNo);
+                    if ("success".equals((String) poJSON.get("result"))) {
+                        loadRecordMaster();
+                        initTableDetail();
+                        loadTableDetail();
+                        loadTableDetailFromMain();
+                        pnTblDetailRow = -1;
+                        clearDetailFields();
+                        pnEditMode = po().getEditMode();
+                    } else {
+                        ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
+                        pnEditMode = EditMode.UNKNOWN;
+                    }
+                    initButtons(pnEditMode);
+                    initFields(pnEditMode);
+                }
+            } catch (CloneNotSupportedException | SQLException | GuanzonException ex) {
+                Logger.getLogger(PurchaseOrderGeneral_ConfirmationController.class.getName()).log(Level.SEVERE, null, ex);
+                ShowMessageFX.Warning("Error loading data: " + ex.getMessage(), psFormName, null);
+            }
+        });
     }
 
     private int moveToNextRow(TableView<?> table, TablePosition<?, ?> focusedCell) {

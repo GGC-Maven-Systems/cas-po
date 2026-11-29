@@ -61,7 +61,10 @@ import javafx.util.Duration;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.guanzon.appdriver.agent.ShowMessageFX;
+import org.guanzon.appdriver.agent.screen.ScreenFooter;
 import org.guanzon.appdriver.agent.screen.ScreenAccess;
+import org.guanzon.appdriver.agent.screen.ScreenNavigator;
+import ph.com.guanzongroup.cas.po.controller.PurchaseOrderReceivingCheck;
 import org.guanzon.appdriver.base.CommonUtils;
 import org.guanzon.appdriver.base.GRiderCAS;
 import org.guanzon.appdriver.base.GuanzonException;
@@ -120,7 +123,7 @@ public class PurchaseOrderGeneral_HistoryController implements Initializable, Sc
     @FXML
     private AnchorPane AnchorMain;
     @FXML
-    private Button btnBrowse, btnPrint, btnTransHistory, btnClose,btnHistApproval;
+    private Button btnBrowse, btnPrint, btnReceive, btnTransHistory, btnClose,btnHistApproval;
     @FXML
     private Label lblTransactionStatus, lblSource;
     @FXML
@@ -244,12 +247,8 @@ public class PurchaseOrderGeneral_HistoryController implements Initializable, Sc
     }
 
     private void loadRecordSearch() {
-        try {
-            lblSource.setText(po().Master().Company().getCompanyName());
-        } catch (GuanzonException | SQLException ex) {
-            Logger.getLogger(PurchaseOrderGeneral_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
-        }
-
+        //footer: the company this screen works with (standard for every transaction screen)
+        ScreenFooter.showCompany(lblSource, poApp, psCompanyID);
     }
 
     private void initAll() {
@@ -268,6 +267,7 @@ public class PurchaseOrderGeneral_HistoryController implements Initializable, Sc
         //user access: hide the buttons of the actions this user may not use
         ScreenAccess.of(poApp, this)
                 .action("PRINT", btnPrint)
+                .action("RECEIVE", btnReceive)
                 .action("ATTACH", btnAddAttachment, btnRemoveAttachment)
                 .apply();
         tblAttachments.setOnMouseClicked(event -> {
@@ -355,7 +355,7 @@ public class PurchaseOrderGeneral_HistoryController implements Initializable, Sc
 
     private void initButtonsClickActions() {
         List<Button> buttons = Arrays.asList(
-                btnPrint, btnTransHistory, btnClose, btnBrowse,btnHistApproval
+                btnPrint, btnReceive, btnTransHistory, btnClose, btnBrowse,btnHistApproval
                 ,btnAddAttachment, btnRemoveAttachment, btnArrowLeft, btnArrowRight);
         buttons.forEach(button -> button.setOnAction(this::handleButtonAction));
     }
@@ -382,6 +382,9 @@ public class PurchaseOrderGeneral_HistoryController implements Initializable, Sc
                     } else {
                         ShowMessageFX.Warning((String) poJSON.get("message"), "Search Information", null);
                     }
+                    break;
+                case "btnReceive":
+                    receivePurchaseOrder();
                     break;
                 case "btnPrint":
                     poJSON = po().printTransaction(PurchaseOrderStaticData.Printing_CARSp_MCSp_General);
@@ -507,7 +510,7 @@ public class PurchaseOrderGeneral_HistoryController implements Initializable, Sc
                     ShowMessageFX.Warning("Please contact admin to assist about no button available", psFormName, null);
                     break;
             }
-            if (lsButton.equals("btnRetrieve") || lsButton.equals("btnAddAttachment") || lsButton.equals("btnRemoveAttachment")
+            if (lsButton.equals("btnReceive") || lsButton.equals("btnRetrieve") || lsButton.equals("btnAddAttachment") || lsButton.equals("btnRemoveAttachment")
                     || lsButton.equals("btnArrowRight") || lsButton.equals("btnArrowLeft") || lsButton.equals("btnRetrieve") || lsButton.equals("btnHistory")) {
             } else {
                 loadRecordMaster();
@@ -519,6 +522,88 @@ public class PurchaseOrderGeneral_HistoryController implements Initializable, Sc
             Logger.getLogger(PurchaseOrderGeneral_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
         } catch (Exception ex) {
             Logger.getLogger(PurchaseOrderGeneral_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+        }
+    }
+
+    /**
+     * Opens a purchase order picked in cas-app's system monitor (the integsys
+     * convention: cas-app calls it by name right after the screen opens). Runs
+     * after initialize()'s own setup, then loads the PO as Browse does.
+     */
+    public void retrieveBySystemMonitor(String fsTransNo) {
+        Platform.runLater(() -> {
+            try {
+                poJSON = po().OpenTransaction(fsTransNo);
+                if (!"success".equals((String) poJSON.get("result"))) {
+                    ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
+                    return;
+                }
+                clearDetailFields();
+                pnTblDetailRow = -1;
+                loadRecordMaster();
+                loadRecordDetail();
+                loadTableDetail();
+                loadTableAttachment();
+                loadTableDetailFromMain();
+                pnEditMode = po().getEditMode();
+                initButtons(pnEditMode);
+            } catch (Exception ex) {
+                Logger.getLogger(PurchaseOrderGeneral_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+                ShowMessageFX.Error(MiscUtil.getException(ex), psFormName, null);
+            }
+        });
+    }
+
+    /**
+     * Receive: forwards the loaded PO to the Purchase Receiving entry screen,
+     * which starts a receiving from it (its receivePurchaseOrder(String)).
+     * Suppliers may deliver in batches: a PO already partly received can be
+     * received again for what is left (asked first); a fully received PO is
+     * not forwarded.
+     */
+    private void receivePurchaseOrder() {
+        if (pnEditMode != EditMode.READY) {
+            ShowMessageFX.Warning("Load a purchase order first.", psFormName, null);
+            return;
+        }
+        String lsOrderNo = po().Master().getTransactionNo();
+        if (!PurchaseOrderStatus.APPROVED.equals(po().Master().getConvertedTransactionStatus())) {
+            ShowMessageFX.Warning("Only an approved purchase order can be received.", psFormName, null);
+            return;
+        }
+        JSONObject loJSON = new PurchaseOrderReceivingCheck(poApp).check(lsOrderNo);
+        if (!"success".equals((String) loJSON.get("result"))) {
+            ShowMessageFX.Information((String) loJSON.get("message"), psFormName, null);
+            return;
+        }
+        java.util.List<?> laEarlier = (java.util.List<?>) loJSON.get("receivings");
+        if (laEarlier != null && !laEarlier.isEmpty()) {
+            double lnLeft = ((Number) loJSON.get("remaining")).doubleValue();
+            String lsLeft = lnLeft == Math.rint(lnLeft) ? String.valueOf((long) lnLeft) : String.valueOf(lnLeft);
+            StringBuilder loList = new StringBuilder();
+            for (Object loNo : laEarlier) {
+                loList.append(loList.length() == 0 ? "" : ", ").append(loNo);
+            }
+            if (!ShowMessageFX.YesNo("Purchase order " + lsOrderNo + " was already partly received (" + loList + ").\n"
+                    + lsLeft + " still to be delivered. Receive the next batch?", psFormName, null)) {
+                return;
+            }
+        }
+        boolean lbOpened = ScreenNavigator.open(PurchaseOrderReceivingCheck.SCREEN_KEY, loScreen -> {
+            try {
+                loScreen.getClass().getMethod(PurchaseOrderReceivingCheck.RECEIVE_METHOD, String.class)
+                        .invoke(loScreen, lsOrderNo);
+            } catch (NoSuchMethodException ex) {
+                ShowMessageFX.Information("The Purchase Receiving screen cannot take a purchase order yet.\n"
+                        + "Encode purchase order " + lsOrderNo + " there.", psFormName, null);
+            } catch (Exception ex) {
+                Logger.getLogger(PurchaseOrderGeneral_HistoryController.class.getName()).log(Level.SEVERE, null, ex);
+                ShowMessageFX.Error(MiscUtil.getException(ex), psFormName, null);
+            }
+        });
+        if (!lbOpened) {
+            ShowMessageFX.Information("Purchase Receiving is not available yet.\n"
+                    + "Purchase order " + lsOrderNo + " can be received once it is.", psFormName, null);
         }
     }
 
@@ -680,6 +765,11 @@ public class PurchaseOrderGeneral_HistoryController implements Initializable, Sc
     private void initButtons(int fnEditMode) {
         btnPrint.setVisible(false);
         btnPrint.setManaged(false);
+        //Receive: only an approved PO can be forwarded to Purchase Receiving
+        boolean lbReceive = fnEditMode == EditMode.READY
+                && PurchaseOrderStatus.APPROVED.equals(po().Master().getConvertedTransactionStatus());
+        btnReceive.setVisible(lbReceive);
+        btnReceive.setManaged(lbReceive);
         btnTransHistory.setVisible(fnEditMode != EditMode.UNKNOWN);
         btnTransHistory.setManaged(fnEditMode != EditMode.UNKNOWN);
         btnHistApproval.setVisible(fnEditMode == EditMode.READY);

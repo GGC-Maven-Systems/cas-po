@@ -58,6 +58,9 @@ public class PurchaseOrderScreens implements ScreenProvider {
                         VIEWS + "PurchaseOrderGeneral_History.fxml",
                         INTEGSYS + "PurchaseOrder_HistoryController")
                         .withActions(ScreenAction.of("PRINT", "Print"),
-                                ScreenAction.of("ATTACH", "Add / remove attachments")));
+                                ScreenAction.of("RECEIVE", "Receive (forward to Purchase Receiving)"),
+                                ScreenAction.of("ATTACH", "Add / remove attachments"))
+                        //a PO picked in the system monitor opens here (retrieveBySystemMonitor)
+                        .withMonitors("Undelivered Purchase Order"));
     }
 }

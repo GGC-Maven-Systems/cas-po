@@ -58,7 +58,10 @@ import org.guanzon.appdriver.agent.screen.ScreenProvider;
                         VIEWS + &quot;PurchaseOrderGeneral_History.fxml&quot;,
                         INTEGSYS + &quot;PurchaseOrder_HistoryController&quot;)
 <span class="nc" id="L60">                        .withActions(ScreenAction.of(&quot;PRINT&quot;, &quot;Print&quot;),</span>
-<span class="nc" id="L61">                                ScreenAction.of(&quot;ATTACH&quot;, &quot;Add / remove attachments&quot;)));</span>
+<span class="nc" id="L61">                                ScreenAction.of(&quot;RECEIVE&quot;, &quot;Receive (forward to Purchase Receiving)&quot;),</span>
+<span class="nc" id="L62">                                ScreenAction.of(&quot;ATTACH&quot;, &quot;Add / remove attachments&quot;))</span>
+                        //a PO picked in the system monitor opens here (retrieveBySystemMonitor)
+<span class="nc" id="L64">                        .withMonitors(&quot;Undelivered Purchase Order&quot;));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

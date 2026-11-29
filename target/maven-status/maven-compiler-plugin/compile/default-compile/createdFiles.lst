@@ -17,6 +17,7 @@ ph\com\guanzongroup\cas\po\controller\PurchaseOrderGeneral$RowReader.class
 ph\com\guanzongroup\cas\po\ui\utility\AutoSuggest.class
 ph\com\guanzongroup\cas\po\utility\Results.class
 ph\com\guanzongroup\cas\po\controller\PurchaseOrderQueries.class
+ph\com\guanzongroup\cas\po\controller\PurchaseOrderReceivingCheck.class
 ph\com\guanzongroup\cas\po\controller\PurchaseOrderSuggestions.class
 ph\com\guanzongroup\cas\po\ui\utility\JFXUtil$1.class
 ph\com\guanzongroup\cas\po\utility\Suggestion.class
