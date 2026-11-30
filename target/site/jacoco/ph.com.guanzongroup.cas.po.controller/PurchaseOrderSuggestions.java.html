@@ -182,8 +182,8 @@ public class PurchaseOrderSuggestions {
 <span class="fc" id="L182">        ResultSet loRS = poGRider.get().executeQuery(fsSQL);</span>
         try {
 <span class="pc bpc" id="L184" title="1 of 4 branches missed.">            while (loRS != null &amp;&amp; loRS.next()) {</span>
-<span class="pc bpc" id="L185" title="1 of 2 branches missed.">                laList.add(new Suggestion(loRS.getString(fsId), loRS.getString(fsCode), loRS.getString(fsName),</span>
-<span class="fc" id="L186">                        fsDetail == null ? null : loRS.getString(fsDetail)));</span>
+<span class="fc" id="L185">                laList.add(new Suggestion(loRS.getString(fsId), loRS.getString(fsCode), loRS.getString(fsName),</span>
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">                        fsDetail == null ? null : loRS.getString(fsDetail)));</span>
             }
         } finally {
 <span class="fc" id="L189">            MiscUtil.close(loRS);</span>

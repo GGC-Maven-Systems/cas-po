@@ -652,7 +652,7 @@ import ph.com.guanzongroup.cas.po.validator.PurchaseOrderValidator;
         double lnValue;
         try {
 <span class="pc bpc" id="L654" title="1 of 4 branches missed.">            lnValue = fsValue == null || fsValue.trim().isEmpty()</span>
-                    ? 0.0
+<span class="fc" id="L655">                    ? 0.0</span>
 <span class="fc" id="L656">                    : new BigDecimal(fsValue.replace(&quot;,&quot;, &quot;&quot;).trim()).doubleValue();</span>
 <span class="fc" id="L657">        } catch (NumberFormatException ex) {</span>
 <span class="fc" id="L658">            return result(resetAmount(foSetter, errorJSON(&quot;Invalid amount: &quot; + fsValue)));</span>

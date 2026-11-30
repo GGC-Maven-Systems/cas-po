@@ -650,7 +650,7 @@ import ph.com.guanzongroup.cas.po.ui.utility.JFXUtil;
 <span class="nc" id="L650">                                    ShowMessageFX.Warning(null, psFormName, &quot;PDF exceeds maximum allowed pages.&quot;);</span>
 <span class="nc" id="L651">                                    return;</span>
                                 }
-<span class="nc" id="L653">                            } catch (IOException ex) {</span>
+<span class="nc bnc" id="L653" title="All 2 branches missed.">                            } catch (IOException ex) {</span>
 <span class="nc" id="L654">                                Logger.getLogger(PurchaseOrderGeneral_ConfirmationController.class.getName()).log(Level.SEVERE, null, ex);</span>
 <span class="nc" id="L655">                            }</span>
                         }
@@ -880,8 +880,8 @@ import ph.com.guanzongroup.cas.po.ui.utility.JFXUtil;
                 case &quot;tfDestination&quot;:
                 case &quot;tfTerm&quot;:
 <span class="nc" id="L882">                    leaveLookup(lsTextFieldID, lsValue);</span>
-<span class="nc" id="L883">                    break;</span>
-            }
+                    break;
+<span class="nc" id="L884">            }</span>
         } else {
 <span class="nc" id="L886">            loTextField.selectAll();</span>
         }
@@ -899,8 +899,8 @@ import ph.com.guanzongroup.cas.po.ui.utility.JFXUtil;
 <span class="nc bnc" id="L899" title="All 2 branches missed.">            switch (lsTextAreaID) {</span>
                 case &quot;taRemarks&quot;:
 <span class="nc" id="L901">                    po().Master().setRemarks(lsValue);</span>
-<span class="nc" id="L902">                    break;</span>
-            }
+                    break;
+<span class="nc" id="L903">            }</span>
         } else {
 <span class="nc" id="L905">            loTextArea.selectAll();</span>
         }
@@ -1425,8 +1425,8 @@ import ph.com.guanzongroup.cas.po.ui.utility.JFXUtil;
 <span class="nc" id="L1425">                        Object loDate = loRow.get(&quot;dTransact&quot;);</span>
 <span class="nc" id="L1426">                        main_data.add(new ModelPurchaseOrder(</span>
 <span class="nc" id="L1427">                                String.valueOf(main_data.size() + 1),</span>
-<span class="nc bnc" id="L1428" title="All 4 branches missed.">                                loRow.get(&quot;sCompnyNm&quot;) == null ? &quot;&quot; : loRow.get(&quot;sCompnyNm&quot;).toString(),</span>
-                                loDate instanceof java.util.Date
+<span class="nc bnc" id="L1428" title="All 2 branches missed.">                                loRow.get(&quot;sCompnyNm&quot;) == null ? &quot;&quot; : loRow.get(&quot;sCompnyNm&quot;).toString(),</span>
+<span class="nc bnc" id="L1429" title="All 2 branches missed.">                                loDate instanceof java.util.Date</span>
 <span class="nc" id="L1430">                                        ? SQLUtil.dateFormat((java.util.Date) loDate, SQLUtil.FORMAT_SHORT_DATE) : &quot;&quot;,</span>
 <span class="nc bnc" id="L1431" title="All 2 branches missed.">                                loRow.get(&quot;sTransNox&quot;) == null ? &quot;&quot; : loRow.get(&quot;sTransNox&quot;).toString(),</span>
                                 &quot;&quot;,

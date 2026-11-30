@@ -77,6 +77,12 @@ public class PurchaseOrderGeneralApp extends Application {
         launch(args);
     }
 
+    /** The window closed: sign the user out so the next run can sign in again. */
+    @Override
+    public void stop() {
+        signOut(poApp);
+    }
+
     @Override
     public void start(Stage foStage) throws Exception {
         String lsScreen = System.getProperty("po.screen");
@@ -218,5 +224,24 @@ public class PurchaseOrderGeneralApp extends Application {
         System.setProperty("sys.default.client.token", fsConfig + "/client.token");
         System.setProperty("sys.default.access.token", fsConfig + "/access.token");
         return true;
+    }
+
+    /** Signs the user out and closes the connection (appdriver-base marks the user as signed in at logUser). */
+    private static void signOut(GRiderCAS foGRider) {
+        if (foGRider == null) {
+            return;
+        }
+        try {
+            foGRider.logoutUser();
+        } catch (Exception ex) {
+            //nothing more to do
+        }
+        if (foGRider.getGConnection() != null) {
+            try {
+                foGRider.getGConnection().close();
+            } catch (Exception ex) {
+                //nothing more to do
+            }
+        }
     }
 }
