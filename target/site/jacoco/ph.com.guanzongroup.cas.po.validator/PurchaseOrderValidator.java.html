@@ -17,7 +17,7 @@ import org.guanzon.appdriver.base.GuanzonException;
 import org.guanzon.appdriver.base.SQLUtil;
 import org.guanzon.appdriver.constant.EditMode;
 import org.guanzon.appdriver.iface.GValidator;
-import org.guanzon.cas.inv.InvTransCons;
+import ph.com.guanzongroup.cas.invx.InvTransCons;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Detail;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Master;
 import ph.com.guanzongroup.cas.po.status.PurchaseOrderStatus;

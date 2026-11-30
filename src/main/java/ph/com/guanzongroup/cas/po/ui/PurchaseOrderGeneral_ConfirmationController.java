@@ -4,6 +4,7 @@
  */
 package ph.com.guanzongroup.cas.po.ui;
 
+import org.guanzon.appdriver.agent.screen.ScreenSignals;
 import ph.com.guanzongroup.cas.po.ui.model.ModelPurchaseOrder;
 import ph.com.guanzongroup.cas.po.ui.model.ModelPurchaseOrderDetail;
 import ph.com.guanzongroup.cas.po.ui.utility.CustomCommonUtil;
@@ -407,7 +408,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                     break;
                 case "btnConfirm":
                     if (ShowMessageFX.YesNo(null, psFormName, "Are you sure you want to confirm transaction?")) {
-                        poJSON = po().ConfirmTransaction("");
+                        poJSON = ScreenSignals.changed(po().ConfirmTransaction(""));
                         if (!"success".equals((String) poJSON.get("result"))) {
                             ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
                             break;
@@ -481,7 +482,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                         }
                     }
 
-                    poJSON = po().SaveTransaction();
+                    poJSON = ScreenSignals.changed(po().SaveTransaction());
                     if (!"success".equals((String) poJSON.get("result"))) {
                         ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
                         loadTableDetail();
@@ -495,7 +496,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                     } else {
                         if (po().Master().getConvertedTransactionStatus().equals(PurchaseOrderStatus.OPEN)) {
                             if (ShowMessageFX.YesNo(null, psFormName, "Do you want to confirm this transaction?")) {
-                                if ("success".equals((poJSON = po().ConfirmTransaction("")).get("result"))) {
+                                if ("success".equals((poJSON = ScreenSignals.changed(po().ConfirmTransaction(""))).get("result"))) {
                                     ShowMessageFX.Information((String) poJSON.get("message"), psFormName, null);
                                 } else {
                                     ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
@@ -564,7 +565,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                     break;
                 case "btnReturn":
                     if (ShowMessageFX.YesNo(null, psFormName, "Are you sure you want to return transaction?")) {
-                        poJSON = po().ReturnTransaction("");
+                        poJSON = ScreenSignals.changed(po().ReturnTransaction(""));
                         if (!"success".equals((String) poJSON.get("result"))) {
                             ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
                             break;
@@ -585,7 +586,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                     break;
                 case "btnVoid":
                     if (ShowMessageFX.YesNo(null, psFormName, "Are you sure you want to void transaction?")) {
-                        poJSON = po().VoidTransaction("");
+                        poJSON = ScreenSignals.changed(po().VoidTransaction(""));
                         if (!"success".equals((String) poJSON.get("result"))) {
                             ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
                             break;

@@ -15,10 +15,10 @@ import org.guanzon.appdriver.base.SQLUtil;
 import org.guanzon.appdriver.constant.EditMode;
 import org.guanzon.appdriver.constant.RecordStatus;
 import org.guanzon.appdriver.constant.UserRight;
-import org.guanzon.cas.inv.warehouse.model.Model_Inv_Stock_Request_Master;
-import org.guanzon.cas.inv.warehouse.services.InvWarehouseControllers;
-import org.guanzon.cas.parameter.model.Model_Project;
-import org.guanzon.cas.parameter.services.ParamModels;
+import ph.com.guanzongroup.cas.invx.whse.model.Model_Inv_Stock_Request_Master;
+import ph.com.guanzongroup.cas.invx.whse.services.InvWarehouseControllers;
+import ph.com.guanzongroup.cas.param.model.Model_Project;
+import ph.com.guanzongroup.cas.param.services.ParamModels;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Master;
 import ph.com.guanzongroup.cas.po.services.PurchaseOrderModels;
 import ph.com.guanzongroup.cas.poqt.services.QuotationControllers;
@@ -29,7 +29,7 @@ import ph.com.guanzongroup.cas.po.validator.PurchaseOrder_General;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.ParseException;
-import ph.com.guanzongroup.cas.cashflow.services.CashflowControllers;
+import ph.com.guanzongroup.cas.fund.services.FundControllers;
 
 /**
  * Purchase Order controller for General Inventory.
@@ -647,7 +647,7 @@ import ph.com.guanzongroup.cas.cashflow.services.CashflowControllers;
     }
 
     protected PurchaseOrderAdvancePayment createAdvancePayment() {
-<span class="pc" id="L650">        return new PurchaseOrderAdvancePayment(this, poGRider, () -&gt; new CashflowControllers(poGRider, logwrapr));</span>
+<span class="pc" id="L650">        return new PurchaseOrderAdvancePayment(this, poGRider, () -&gt; new FundControllers(poGRider, logwrapr));</span>
     }
 
     public PurchaseOrderAdvancePayment AdvancePayment() {

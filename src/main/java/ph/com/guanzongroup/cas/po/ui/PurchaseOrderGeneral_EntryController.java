@@ -4,6 +4,7 @@
  */
 package ph.com.guanzongroup.cas.po.ui;
 
+import org.guanzon.appdriver.agent.screen.ScreenSignals;
 import ph.com.guanzongroup.cas.po.ui.model.ModelPurchaseOrder;
 import ph.com.guanzongroup.cas.po.ui.model.ModelPurchaseOrderDetail;
 import ph.com.guanzongroup.cas.po.ui.utility.AutoSuggest;
@@ -602,7 +603,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                             }
                         }
                     }
-                    poJSON = po().SaveTransaction();
+                    poJSON = ScreenSignals.changed(po().SaveTransaction());
                     if (!"success".equals((String) poJSON.get("result"))) {
                         ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
                         loadTableDetail();
@@ -614,7 +615,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                         if (po().Master().getConvertedTransactionStatus().equals(PurchaseOrderStatus.OPEN)) {
                             if (ShowMessageFX.YesNo(null, psFormName, "Do you want to confirm this transaction?")) {
                                 po().setWithUI(true);
-                                if ("success".equals((poJSON = po().ConfirmTransaction("")).get("result"))) {
+                                if ("success".equals((poJSON = ScreenSignals.changed(po().ConfirmTransaction(""))).get("result"))) {
                                     ShowMessageFX.Information((String) poJSON.get("message"), psFormName, null);
                                 } else {
                                     ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);

@@ -30,7 +30,7 @@ import org.guanzon.appdriver.agent.ActionAuthManager;
 import org.guanzon.appdriver.agent.MatrixAuthChecker;
 import org.guanzon.appdriver.constant.EditMode;
 import org.guanzon.appdriver.constant.UserRight;
-import org.guanzon.cas.inv.InventoryTransaction;
+import ph.com.guanzongroup.cas.invx.InventoryTransaction;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.junit.Test;
