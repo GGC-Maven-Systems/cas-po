@@ -243,13 +243,19 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
     // Controls
     // =====================================================================
     private void initButtons() {
-        List<Button> loButtons = Arrays.asList(btnRefresh, btnUpdate, btnSave1, btnSave11, btnReturn,
+        //Approve is hidden: GCircle will be in charge of approving temporarily.
+        //btnSave11 (Approve) is left out of the click actions.
+        List<Button> loButtons = Arrays.asList(btnRefresh, btnUpdate, btnSave1, /*btnSave11,*/ btnReturn,
                 btnVoid, btnCancel, btnPrint, btnExport, btnVoid1, btnClose, btnClearFilter);
         loButtons.forEach(button -> button.setOnAction(this::handleButtonAction));
 
         //nothing is typed or saved on the landing screen
         btnSave.setVisible(false);
         btnSave.setManaged(false);
+
+        //Approve is hidden: GCircle will be in charge of approving temporarily.
+        btnSave11.setVisible(false);
+        btnSave11.setManaged(false);
     }
 
     private void handleButtonAction(ActionEvent event) {
@@ -269,10 +275,11 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
                     runStatusAction("Confirm", "Are you sure you want to confirm this transaction?", false,
                             remarks -> po().ConfirmTransaction(remarks));
                     break;
-                case "btnSave11": //Approve
-                    runStatusAction("Approve", "Are you sure you want to approve this transaction?", false,
-                            remarks -> po().ApproveTransaction(remarks));
-                    break;
+                //Approve is hidden: GCircle will be in charge of approving temporarily.
+//                case "btnSave11": //Approve
+//                    runStatusAction("Approve", "Are you sure you want to approve this transaction?", false,
+//                            remarks -> po().ApproveTransaction(remarks));
+//                    break;
                 case "btnReturn":
                     runStatusAction("Return", "Are you sure you want to return this transaction?", true,
                             remarks -> po().ReturnTransaction(remarks));
@@ -605,7 +612,8 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
         Row loRow = selected();
         btnUpdate.setDisable(!canUpdate(loRow));
         btnSave1.setDisable(!isStatus(loRow, PurchaseOrderStatus.OPEN, PurchaseOrderStatus.RETURNED));
-        btnSave11.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED));
+        //Approve is hidden: GCircle will be in charge of approving temporarily.
+//        btnSave11.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED));
         btnReturn.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED));
         btnVoid.setDisable(!isStatus(loRow, PurchaseOrderStatus.OPEN, PurchaseOrderStatus.RETURNED));
         btnCancel.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.APPROVED));

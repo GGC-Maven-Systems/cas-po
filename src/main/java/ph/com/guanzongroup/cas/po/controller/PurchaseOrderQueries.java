@@ -183,7 +183,10 @@ public final class PurchaseOrderQueries {
                 + " WHERE b.sSourceNo = " + SQLUtil.toSQL(fsSourceNo)
                 + " AND b.sStockIDx = " + SQLUtil.toSQL(fsStockId)
                 + " AND b.sSourceCd = " + SQLUtil.toSQL(fsSourceCode)
-                + " AND " + statusIn("a.cTranStat", PurchaseOrderStatus.CONFIRMED + PurchaseOrderStatus.APPROVED)
+                + " AND " + statusOrPending("a.cTranStat",
+                PurchaseOrderStatus.CONFIRMED + PurchaseOrderStatus.APPROVED
+                        + PurchaseOrderStatus.POSTED + "6", // 6 = Paid
+                PurchaseOrderStatus.APPROVED)
                 + (fsExcludeTransNo == null ? "" : " AND a.sTransNox <> " + SQLUtil.toSQL(fsExcludeTransNo));
     }
 

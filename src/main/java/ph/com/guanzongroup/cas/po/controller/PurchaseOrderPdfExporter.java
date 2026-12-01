@@ -203,7 +203,11 @@ public class PurchaseOrderPdfExporter {
         laParams.put("sDestinationAddresss", PurchaseOrderPrinter.address(loMaster.Branch().getAddress(),
                 loMaster.Branch().TownCity().getDescription(),
                 loMaster.Branch().TownCity().Province().getDescription()));
-        laParams.put("sTerm", loMaster.Term().getDescription());
+
+        laParams.put("sTerm", (loMaster.Term() != null && loMaster.Term().getDescription() != null)
+                ? loMaster.Term().getDescription()
+                : "");
+
         laParams.put("sRemarks", loMaster.getRemarks());
         laParams.put("dTransDte", new java.sql.Date(loMaster.getTransactionDate().getTime()));
 

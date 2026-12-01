@@ -234,10 +234,10 @@ public class PurchaseOrderMP extends PurchaseOrder {
         return super.UpdateTransaction();
     }
 
+
     /**
-     * Confirms an Open PO and locks it. An encoder needs an approving officer.
-     * There is no automatic approval: approval is a separate step by the
-     * approving officer.
+     * Confirms an Open PO, then approves it automatically, as in General
+     * Inventory. An encoder needs an approving officer.
      */
     @Override
     public JSONObject ConfirmTransaction(String remarks) throws ParseException, SQLException, CloneNotSupportedException, GuanzonException {
@@ -260,6 +260,13 @@ public class PurchaseOrderMP extends PurchaseOrder {
 
         //the supplier email is queued inside the confirmation transaction (processStatusChange)
         loJSON = super.ConfirmTransaction(remarks);
+        refreshStatus();
+        if (!isSuccess(loJSON)) {
+            return result(loJSON); //error or "matrix"
+        }
+
+        //auto-approve: the main approval procedure, the same one General Inventory runs
+        loJSON = super.ApproveTransaction("Auto-approve after confirmation.");
         refreshStatus();
         return result(loJSON);
     }
@@ -965,12 +972,13 @@ public class PurchaseOrderMP extends PurchaseOrder {
     // =====================================================================
     /** Only Approved, Posted and Paid POs are printed for the supplier. */
     public JSONObject printTransaction(String jasperType) {
-        String lsStatus = Master().getTransactionStatus();
-        if (!Arrays.asList(PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.POSTED, STATUS_PAID)
-                .contains(lsStatus)) {
-            return result(errorJSON("Only approved purchase orders can be printed."));
-        }
+//        String lsStatus = Master().getTransactionStatus();
+//        if (!Arrays.asList(PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.POSTED, STATUS_PAID)
+//                .contains(lsStatus)) {
+//            return result(errorJSON("Only approved purchase orders can be printed."));
+//        }
         return result(Printer().printTransaction(jasperType));
+
     }
 
     // =====================================================================
@@ -1351,5 +1359,4 @@ public class PurchaseOrderMP extends PurchaseOrder {
     private static LocalDate toLocalDate(java.util.Date fdDate) {
         return new java.sql.Date(fdDate.getTime()).toLocalDate();
     }
-
 }

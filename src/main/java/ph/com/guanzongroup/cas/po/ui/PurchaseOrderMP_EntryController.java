@@ -8,6 +8,7 @@ import javafx.animation.PauseTransition;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanPropertyBase;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -142,6 +143,13 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
     @FXML
     private TableColumn<ModelPurchaseOrderDetail, String> tblRowNoDetail, tblOrderNoDetail, tblBarcodeDetail, tblDescriptionDetail,
             tblCostDetail, tblROQDetail, tblRequestQuantityDetail, tblOrderQuantityDetail, tblTotalAmountDetail;
+    /** Old price and fulfillment columns (US-001); filled straight from the PO detail. */
+    @FXML
+    private TableColumn<ModelPurchaseOrderDetail, String> tblOldPriceDetail, tblReceivedDetail,
+            tblCancelledDetail, tblOutstandingDetail;
+    /** Amount already paid by Finance and the remaining balance (read only). */
+    @FXML
+    private TextField tfAmountPaid, tfBalance;
     @FXML
     private TableView<ModelPurchaseOrder> tblVwStockRequest;
 
@@ -460,10 +468,19 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
             tfAdvancePAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getDownPaymentRatesAmount(), true));
             tfTotalAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getTranTotal(), true));
             tfNetAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getNetTotal(), true));
+            loadRecordPayment();
         } catch (GuanzonException | SQLException ex) {
             Logger.getLogger(PurchaseOrderMP_EntryController.class.getName()).log(Level.SEVERE, null, ex);
         }
 
+    }
+
+    /** Amount paid (nAmtPaidx, set by Finance) and balance = net total - amount paid (PO-BR-026). */
+    private void loadRecordPayment() {
+        Object loPaid = po().Master().getValue("nAmtPaidx");
+        tfAmountPaid.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(
+                loPaid instanceof Number ? ((Number) loPaid).doubleValue() : 0.00, true));
+        tfBalance.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().getBalance(), true));
     }
 
     /** Selects the PO's order type; the saved value is the index in the list. */
@@ -519,7 +536,7 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
                         lnRO = po().Detail(pnTblDetailRow).InvStockRequestDetail().getReceived();
                         lnBO = po().Detail(pnTblDetailRow).InvStockRequestDetail().getBackOrder();
                         lnQOH = po().Detail(pnTblDetailRow).InvStockRequestDetail().getQuantityOnHand();
-                        lnRequestQuantity = po().Detail(pnTblDetailRow).InvStockRequestDetail().getApproved();
+                        lnRequestQuantity = requestedQuantity(po().Detail(pnTblDetailRow).InvStockRequestDetail().getValue("nQuantity"));
                         break;
                     case PurchaseOrderStatus.SourceCode.POQUOTATION:
                         lnRO = 0;
@@ -1569,7 +1586,7 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
             if (PurchaseOrderStatus.SourceCode.POQUOTATION.equals(po().Detail(pnTblDetailRow).getSouceCode())) {
                 lnRequestQuantity = po().Detail(pnTblDetailRow).POQuotationDetail().getQuantity();
             } else {
-                lnRequestQuantity = po().Detail(pnTblDetailRow).InvStockRequestDetail().getApproved();
+                lnRequestQuantity = requestedQuantity(po().Detail(pnTblDetailRow).InvStockRequestDetail().getValue("nQuantity"));
             }
             if (!po().Detail(pnTblDetailRow).getSouceNo().isEmpty()) {
                 if (Integer.parseInt(fsValue) > lnRequestQuantity) {
@@ -1838,7 +1855,7 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
         CustomCommonUtil.setText("", tfTransactionNo,
                 tfDestination, tfReferenceNo, tfTerm);
         CustomCommonUtil.setText("0.0000", tfTotalAmount, tfAdvancePAmount, tfAdvancePRate,
-                tfDiscountAmount, tfDiscountRate, tfNetAmount);
+                tfDiscountAmount, tfDiscountRate, tfNetAmount, tfAmountPaid, tfBalance);
         imageView.setImage(null);
         tfAttachmentNo.clear();
     }
@@ -2008,6 +2025,11 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
         tblVwStockRequest.toFront();
     }
 
+    /** Requested quantity of a stock request line (MP has no approval); 0 when there is none. */
+    private static double requestedQuantity(Object foValue) {
+        return foValue instanceof Number ? ((Number) foValue).doubleValue() : 0;
+    }
+
     private static String text(Object foValue) {
         return foValue == null ? "" : foValue.toString();
     }
@@ -2078,12 +2100,13 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
                     setStyle("");
                 } else {
                     String status = item.getIndex10(); // Replace with actual getter
-                    switch (status) {
-                        case "1":
-                            setStyle("-fx-background-color: #FAA0A0;");
-                            break;
-                        default:
-                            setStyle("");
+                    if ("1".equals(status)) {
+                        setStyle("-fx-background-color: #FAA0A0;");
+                    } else if (isPriceChangedRow(getIndex())) {
+                        //PO-BR-004: the price differs from the previous price
+                        setStyle("-fx-background-color: #FFE8A3;");
+                    } else {
+                        setStyle("");
                     }
                     tblVwStockRequest.refresh();
                 }
@@ -2128,7 +2151,7 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
                         double lnTotalQty = 0.0000;
                         switch (po().Detail(lnCtr).getSouceCode()) {
                             case PurchaseOrderStatus.SourceCode.STOCKREQUEST:
-                                lnRequestQuantity = po().Detail(lnCtr).InvStockRequestDetail().getApproved();
+                                lnRequestQuantity = requestedQuantity(po().Detail(lnCtr).InvStockRequestDetail().getValue("nQuantity"));
                                 lnTotalQty = (po().Detail(lnCtr).InvStockRequestDetail().getPurchase()
                                         + po().Detail(lnCtr).InvStockRequestDetail().getIssued()
                                         + po().Detail(lnCtr).InvStockRequestDetail().getCancelled());
@@ -2214,8 +2237,51 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
         JFXUtil.setColumnLeft(tblBarcodeDetail, tblDescriptionDetail);
         JFXUtil.setColumnRight(tblCostDetail, tblRequestQuantityDetail, tblOrderQuantityDetail, tblTotalAmountDetail, tblROQDetail);
         JFXUtil.setColumnsIndexAndDisableReordering(tblVwOrderDetails);
+        JFXUtil.setColumnRight(tblOldPriceDetail, tblReceivedDetail, tblCancelledDetail, tblOutstandingDetail);
+        //set after the call above, so these columns read the PO detail and not the row model
+        initFulfillmentColumns();
 
         initTableHighlithers();
+    }
+
+    /** Old price, received, cancelled and outstanding quantity of each line (PO-BR-012, PO-BR-024). */
+    private void initFulfillmentColumns() {
+        tblOldPriceDetail.setCellValueFactory(cd -> new SimpleStringProperty(
+                lineAmount(cd, "nOldPrice")));
+        tblReceivedDetail.setCellValueFactory(cd -> new SimpleStringProperty(
+                lineQuantity(cd, "nReceived")));
+        tblCancelledDetail.setCellValueFactory(cd -> new SimpleStringProperty(
+                lineQuantity(cd, "nCancelld")));
+        tblOutstandingDetail.setCellValueFactory(cd -> {
+            int lnRow = cd.getTableView().getItems().indexOf(cd.getValue());
+            return new SimpleStringProperty(lnRow >= 0 && lnRow < po().getDetailCount()
+                    ? CustomCommonUtil.setDecimalValueToIntegerFormat(po().getOutstandingQuantity(lnRow)) : "");
+        });
+    }
+
+    private String lineAmount(TableColumn.CellDataFeatures<ModelPurchaseOrderDetail, String> fcData, String fsColumn) {
+        int lnRow = fcData.getTableView().getItems().indexOf(fcData.getValue());
+        if (lnRow < 0 || lnRow >= po().getDetailCount()) {
+            return "";
+        }
+        Object loValue = po().Detail(lnRow).getValue(fsColumn);
+        return CustomCommonUtil.setIntegerValueToDecimalFormat(
+                loValue instanceof Number ? ((Number) loValue).doubleValue() : 0.00, true);
+    }
+
+    private String lineQuantity(TableColumn.CellDataFeatures<ModelPurchaseOrderDetail, String> fcData, String fsColumn) {
+        int lnRow = fcData.getTableView().getItems().indexOf(fcData.getValue());
+        if (lnRow < 0 || lnRow >= po().getDetailCount()) {
+            return "";
+        }
+        Object loValue = po().Detail(lnRow).getValue(fsColumn);
+        return CustomCommonUtil.setDecimalValueToIntegerFormat(
+                loValue instanceof Number ? ((Number) loValue).doubleValue() : 0.00);
+    }
+
+    /** True when the line has a previous price that differs from its unit price. */
+    private boolean isPriceChangedRow(int fnRow) {
+        return fnRow >= 0 && fnRow < po().getDetailCount() && po().isPriceChanged(fnRow);
     }
 
     private void reselectLastDetailRow() {
@@ -2573,9 +2639,14 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
                             }
                             if ("success".equals(poJSON.get("result"))) {
                                 if (po().getDetailCount() > 0) {
-                                    pnTblDetailRow = po().getDetailCount() - 1;
+                                    //old price of the lines just added from the source (same value Save uses)
+                                    setOldPriceOfSourceLines(lsTransactionNo);
+                                    //point at the first line that came from the double-clicked source
+                                    pnTblDetailRow = findSourceDetailRow(lsTransactionNo);
                                     loadTableDetailAndSelectedRow();
-                                    main_data.get(pnTblMainRow).setIndex07(PurchaseOrderStatus.CONFIRMED);
+                                    if (pnTblMainRow >= 0 && pnTblMainRow < main_data.size()) {
+                                        main_data.get(pnTblMainRow).setIndex07(PurchaseOrderStatus.CONFIRMED);
+                                    }
                                     selectTheExistedDetailFromMainTable();
                                 }
                             } else {
@@ -2595,18 +2666,47 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
         }
     }
 
+    /** Fills the old price (inventory cost) of the lines of the given source that have none yet. */
+    private void setOldPriceOfSourceLines(String fsSourceNo) throws GuanzonException, SQLException {
+        for (int lnCtr = 0; lnCtr < po().getDetailCount(); lnCtr++) {
+            String lsStockId = po().Detail(lnCtr).getStockID();
+            if (lsStockId == null || lsStockId.isEmpty()
+                    || fsSourceNo == null || !fsSourceNo.equals(po().Detail(lnCtr).getSouceNo())) {
+                continue;
+            }
+            Object loOld = po().Detail(lnCtr).getValue("nOldPrice");
+            if (loOld instanceof Number && ((Number) loOld).doubleValue() != 0.00) {
+                continue; //already has one
+            }
+            po().Detail(lnCtr).setOldPrice(po().Detail(lnCtr).Inventory().getCost());
+        }
+    }
+
+    /** Row of the first PO line that came from the given source transaction; else the last line with an item. */
+    private int findSourceDetailRow(String fsSourceNo) {
+        int lnLastItem = -1;
+        for (int lnCtr = 0; lnCtr < po().getDetailCount(); lnCtr++) {
+            String lsStockId = po().Detail(lnCtr).getStockID();
+            if (lsStockId == null || lsStockId.isEmpty()) {
+                continue; //the empty row for typing
+            }
+            lnLastItem = lnCtr;
+            if (fsSourceNo != null && fsSourceNo.equals(po().Detail(lnCtr).getSouceNo())) {
+                return lnCtr;
+            }
+        }
+        return lnLastItem >= 0 ? lnLastItem : po().getDetailCount() - 1;
+    }
+
     private void loadTableDetailAndSelectedRow() {
         if (pnTblDetailRow >= 0) {
-            Platform.runLater(() -> {
-                // Run a delay after the UI thread is free
-                PauseTransition delay = new PauseTransition(Duration.millis(10));
-                delay.setOnFinished(event -> {
-                    Platform.runLater(() -> { // Run UI updates in the next cycle
-                        loadTableDetail();
-                    });
-                });
-                delay.play();
-            });
+            //Reload the table first (it runs on the FX thread and adds the empty row),
+            //then fill the detail fields, so they read the rows as they are now.
+            int lnRow = pnTblDetailRow;
+            clearDetailFields();
+            loadTableDetail();
+            pnTblDetailRow = lnRow;
+            reselectLastDetailRow();
             loadRecordDetail();
             initDetailFocus();
         }

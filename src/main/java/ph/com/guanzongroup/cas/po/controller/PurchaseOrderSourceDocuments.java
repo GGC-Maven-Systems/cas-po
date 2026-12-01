@@ -79,8 +79,8 @@ public class PurchaseOrderSourceDocuments {
     private List<POQuotation> paRemovedQuotationStatus = new ArrayList<>();
 
     public PurchaseOrderSourceDocuments(PurchaseOrder foPO, GRiderCAS foGRider,
-            Supplier<InvWarehouseControllers> foWarehouse, Supplier<QuotationControllers> foQuotations,
-            RowAdder foRowAdder) {
+                                        Supplier<InvWarehouseControllers> foWarehouse, Supplier<QuotationControllers> foQuotations,
+                                        RowAdder foRowAdder) {
         poPO = foPO;
         poGRider = foGRider;
         poWarehouse = foWarehouse;
@@ -178,7 +178,7 @@ public class PurchaseOrderSourceDocuments {
      * </ul>
      */
     private void updateStockRequest(String fsStatus, String fsRequestNo, String fsStockId, double fnQuantity,
-            boolean fbRemoved)
+                                    boolean fbRemoved)
             throws SQLException, GuanzonException, CloneNotSupportedException {
         StockRequest loRequest = null;
         for (StockRequest loLoaded : paStockRequests) {
@@ -191,7 +191,12 @@ public class PurchaseOrderSourceDocuments {
             loRequest = poWarehouse.get().StockRequest();
             loRequest.InitTransaction();
             loRequest.OpenTransaction(fsRequestNo);
-            loRequest.UpdateTransaction();
+            //the request's own validator is chosen by industry when it is saved
+            loRequest.setIndustryID((String) loRequest.Master().getValue("sIndstCdx"));
+            JSONObject loJSON = loRequest.UpdateSourceTransaction();
+            if (!isSuccess(loJSON)) {
+                throw new SQLException("Unable to update stock request " + fsRequestNo + ": " + loJSON.get("message"));
+            }
             paStockRequests.add(loRequest);
         }
 
@@ -346,14 +351,15 @@ public class PurchaseOrderSourceDocuments {
      */
     public JSONObject getAvailableSources() throws SQLException {
         Model_PO_Master loMaster = poPO.Master();
+        String lsRequested = requestedColumn();
 
         String lsStockRequests = MiscUtil.addCondition(PurchaseOrderQueries.stockRequestSources(), String.join(" AND ",
                 "a.sIndstCdx = " + SQLUtil.toSQL(loMaster.getIndustryID()),
                 "e.sCompnyID = " + SQLUtil.toSQL(loMaster.getCompanyID()),
                 "(g.sSupplier = " + SQLUtil.toSQL(loMaster.getSupplierID()) + " OR g.sSupplier IS NULL)",
-                "b.nApproved > 0",
+                lsRequested + " > 0",
                 "a.cProcessd = " + SQLUtil.toSQL(Logical.NO),
-                "b.nApproved <> (b.nIssueQty + b.nOrderQty)",
+                lsRequested + " <> (b.nIssueQty + b.nOrderQty)",
                 "c.sCategCd1 = " + SQLUtil.toSQL(loMaster.getCategoryCode()),
                 "a.cTranStat = " + SQLUtil.toSQL(StockRequestStatus.CONFIRMED)));
         //branches other than main office / warehouse see their own requests only
@@ -361,16 +367,16 @@ public class PurchaseOrderSourceDocuments {
             lsStockRequests += " AND a.sBranchCd = " + SQLUtil.toSQL(poGRider.getBranchCode());
         }
         lsStockRequests += " GROUP BY a.sTransNox"
-                + " HAVING SUM(b.nApproved - (b.nIssueQty + b.nOrderQty)) > 0";
+                + " HAVING SUM(" + lsRequested + " - (b.nIssueQty + b.nOrderQty)) > 0";
 
         //quotations are not filtered by branch (as requested by purchasing)
         String lsQuotations = PurchaseOrderQueries.quotationSources()
                 + " WHERE " + String.join(" AND ",
-                        "a.sIndstCdx = " + SQLUtil.toSQL(loMaster.getIndustryID()),
-                        "a.sCompnyID = " + SQLUtil.toSQL(loMaster.getCompanyID()),
-                        "a.sSupplier = " + SQLUtil.toSQL(loMaster.getSupplierID()),
-                        "a.sCategrCd = " + SQLUtil.toSQL(loMaster.getCategoryCode()),
-                        "a.cTranStat = " + SQLUtil.toSQL(POQuotationStatus.APPROVED))
+                "a.sIndstCdx = " + SQLUtil.toSQL(loMaster.getIndustryID()),
+                "a.sCompnyID = " + SQLUtil.toSQL(loMaster.getCompanyID()),
+                "a.sSupplier = " + SQLUtil.toSQL(loMaster.getSupplierID()),
+                "a.sCategrCd = " + SQLUtil.toSQL(loMaster.getCategoryCode()),
+                "a.cTranStat = " + SQLUtil.toSQL(POQuotationStatus.APPROVED))
                 + " GROUP BY a.sTransNox";
 
         String lsSQL = lsStockRequests + " UNION " + lsQuotations + " ORDER BY dTransact, sBranchNm, sTransNox ASC";
@@ -428,13 +434,13 @@ public class PurchaseOrderSourceDocuments {
                 continue;
             }
 
-            double lnApproved = loRequest.Detail(lnCtr).getApproved();
+            double lnRequested = requestQuantity(loRequest, lnCtr);
             double lnServed = loRequest.Detail(lnCtr).getIssued() + loRequest.Detail(lnCtr).getPurchase();
-            if (lnApproved != lnServed) {
+            if (lnRequested != lnServed) {
                 lbAllProcessed = false;
             }
 
-            if (hasLine(loRequest.Detail(lnCtr).getTransactionNo(), lsStockId) || lnApproved - lnServed <= 0) {
+            if (hasLine(loRequest.Detail(lnCtr).getTransactionNo(), lsStockId) || lnRequested - lnServed <= 0) {
                 continue;
             }
 
@@ -461,12 +467,17 @@ public class PurchaseOrderSourceDocuments {
     /** Items of confirmed stock requests matching the PO; null when the query fails. */
     private Set<String> getMatchingStockRequestItems() throws SQLException {
         Model_PO_Master loMaster = poPO.Master();
+        String lsSupplier = "g.sSupplier LIKE " + SQLUtil.toSQL("%" + loMaster.getSupplierID());
+        if (isMobilePhone()) {
+            //items without a supplier record are listed too, as in getAvailableSources()
+            lsSupplier = "(" + lsSupplier + " OR g.sSupplier IS NULL)";
+        }
         String lsSQL = MiscUtil.addCondition(PurchaseOrderQueries.stockRequestItems(), String.join(" AND ",
                 "a.sIndstCdx LIKE " + SQLUtil.toSQL("%" + loMaster.getIndustryID()),
                 "e.sCompnyID LIKE " + SQLUtil.toSQL("%" + loMaster.getCompanyID()),
                 "h.sCategrCd LIKE " + SQLUtil.toSQL("%" + loMaster.getCategoryCode()),
-                "g.sSupplier LIKE " + SQLUtil.toSQL("%" + loMaster.getSupplierID()),
-                "b.nApproved > 0",
+                lsSupplier,
+                requestedColumn() + " > 0",
                 "a.cTranStat = " + SQLUtil.toSQL(Logical.YES)));
         LOG.log(Level.FINE, lsSQL);
 
@@ -634,5 +645,23 @@ public class PurchaseOrderSourceDocuments {
     // =====================================================================
     // Helpers
     // =====================================================================
+    /** Mobile Phone has no stock request approval: it orders the requested quantity. */
+    private boolean isMobilePhone() {
+        return poPO instanceof PurchaseOrderMP;
+    }
+
+    /** Stock request detail column (alias b) that limits what can be ordered. */
+    private String requestedColumn() {
+        return isMobilePhone() ? "b.nQuantity" : "b.nApproved";
+    }
+
+    /** Quantity of a stock request line that can be ordered, before what was served. */
+    private double requestQuantity(StockRequest foRequest, int fnRow) {
+        if (!isMobilePhone()) {
+            return foRequest.Detail(fnRow).getApproved();
+        }
+        Object loQuantity = foRequest.Detail(fnRow).getValue("nQuantity");
+        return loQuantity instanceof Number ? ((Number) loQuantity).doubleValue() : 0;
+    }
 
 }
