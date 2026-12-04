@@ -7,6 +7,10 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.Reader;
+import java.awt.Graphics2D;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -349,6 +353,255 @@ public class PurchaseOrderAttachments {
             //previously swallowed: the PO saved with the file marked unsent
             Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
             return error("Unable to upload file " + loAttachment.getModel().getFileName() + ": " + MiscUtil.getException(ex));
+        }
+    }
+
+    // =====================================================================
+    // Open the folder
+    // =====================================================================
+    /**
+     * Finds where the attachment file really is: the folder saved with the
+     * attachment, else the temp folder (where downloaded files are written).
+     * The first folder that holds the file wins; null when it is in neither.
+     */
+    private File locateFile(TransactionAttachment foAttachment) {
+        String lsName = foAttachment.getModel().getFileName();
+        if (lsName == null || lsName.isEmpty()) {
+            return null;
+        }
+        List<String> laFolders = new ArrayList<>();
+        String lsSaved = foAttachment.getModel().getImagePath();
+        if (lsSaved != null && !lsSaved.isEmpty()) {
+            laFolders.add(lsSaved);
+        }
+        String lsTemp = getTempPath();
+        if (lsTemp != null && !lsTemp.isEmpty()) {
+            laFolders.add(lsTemp);
+        }
+        for (String lsFolder : laFolders) {
+            Path loPath = Paths.get(lsFolder, lsName).toAbsolutePath().normalize();
+            if (Files.isRegularFile(loPath)) {
+                return loPath.toFile();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Opens the folder of an attachment file with the file selected. On
+     * Windows this uses the shell call that Explorer itself uses
+     * (SHOpenFolderAndSelectItems): a window that is already showing the
+     * folder is reused and the file is selected again, instead of a new
+     * window being opened. Other systems open the folder only.
+     */
+    public JSONObject showInFolder(int fnRow) {
+        if (fnRow < 0 || fnRow >= paAttachments.size()) {
+            return error("Invalid attachment row.");
+        }
+        TransactionAttachment loAttachment = paAttachments.get(fnRow);
+        File loFile = locateFile(loAttachment);
+        if (loFile == null) {
+            return error("The attachment file was not found: " + loAttachment.getModel().getFileName()
+                    + "\nSaved folder: " + loAttachment.getModel().getImagePath()
+                    + "\nTemp folder: " + getTempPath());
+        }
+        try {
+            if (System.getProperty("os.name", "").toLowerCase().contains("win")) {
+                selectInExplorerWindows(loFile);
+            } else {
+                java.awt.Desktop.getDesktop().open(loFile.getParentFile());
+            }
+            return success();
+        } catch (IOException | UnsupportedOperationException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Unable to open " + loFile, ex);
+            return error("Unable to open the attachment folder: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * Windows: selects the file in the Explorer window that already shows its folder
+     * (a new window only when none is open). Runs in the background so the screen does not
+     * wait for PowerShell; when that fails, it falls back to explorer /select,
+     * and the reason is written to the log.
+     */
+    private void selectInExplorerWindows(File foFile) {
+        Thread loThread = new Thread(() -> {
+            try {
+                //-EncodedCommand (UTF-16LE Base64): no quote problems on the command line
+                String lsEncoded = java.util.Base64.getEncoder().encodeToString(
+                        SELECT_IN_EXPLORER.getBytes(StandardCharsets.UTF_16LE));
+                ProcessBuilder loBuilder = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive",
+                        "-ExecutionPolicy", "Bypass", "-STA", "-WindowStyle", "Hidden", "-EncodedCommand", lsEncoded);
+                loBuilder.environment().put("PO_ATTACHMENT_PATH", foFile.getAbsolutePath());
+                loBuilder.redirectErrorStream(true);
+                Process loProcess = loBuilder.start();
+                java.io.ByteArrayOutputStream loBuffer = new java.io.ByteArrayOutputStream();
+                byte[] laChunk = new byte[1024];
+                int lnRead;
+                while ((lnRead = loProcess.getInputStream().read(laChunk)) != -1) {
+                    loBuffer.write(laChunk, 0, lnRead);
+                }
+                String lsOutput = new String(loBuffer.toByteArray(), StandardCharsets.UTF_8);
+                boolean lbDone = loProcess.waitFor(20, java.util.concurrent.TimeUnit.SECONDS);
+                if (lbDone && loProcess.exitValue() == 0 && lsOutput.contains("RESULT: reused")) {
+                    return; //the open window was reused: nothing to report
+                }
+                if (lbDone && loProcess.exitValue() == 0 && lsOutput.contains("RESULT: opened")) {
+                    //a window was opened (none matched): keep why, without the PowerShell noise
+                    String lsReason = lsOutput.substring(lsOutput.indexOf("RESULT:")).split("\r?\n")[0];
+                    Logger.getLogger(getClass().getName()).log(Level.WARNING, "{0} ({1})", new Object[]{lsReason, foFile});
+                    return;
+                }
+                if (!lbDone) {
+                    loProcess.destroyForcibly();
+                }
+                Logger.getLogger(getClass().getName()).log(Level.WARNING,
+                        "Select in Explorer failed (done={0}): {1}", new Object[]{lbDone, lsOutput});
+            } catch (IOException | InterruptedException ex) {
+                Logger.getLogger(getClass().getName()).log(Level.WARNING, "Select in Explorer failed", ex);
+            }
+            try {
+                new ProcessBuilder("explorer.exe", "/select,", foFile.getAbsolutePath()).start();
+            } catch (IOException ex) {
+                Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Unable to open " + foFile, ex);
+            }
+        }, "attachment-show-in-folder");
+        loThread.setDaemon(true);
+        loThread.start();
+    }
+
+    /**
+     * PowerShell: if an Explorer window (or tab) already shows the file's folder, the file is
+     * selected in that window and the window is brought to the front; otherwise a window is
+     * opened with SHOpenFolderAndSelectItems.
+     */
+    private static final String SELECT_IN_EXPLORER
+            = "$ProgressPreference = 'SilentlyContinue'\n"
+            + "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class PoShellSelect { [DllImport(\"shell32.dll\", CharSet = CharSet.Unicode)] static extern IntPtr ILCreateFromPathW(string p); [DllImport(\"shell32.dll\")] static extern int SHOpenFolderAndSelectItems(IntPtr pidl, uint cidl, IntPtr[] apidl, uint flags); [DllImport(\"shell32.dll\")] static extern void ILFree(IntPtr pidl); [DllImport(\"user32.dll\")] static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] static extern bool ShowWindow(IntPtr h, int cmd); [DllImport(\"user32.dll\")] static extern bool IsIconic(IntPtr h); public static void Select(string p) { IntPtr pidl = ILCreateFromPathW(p); if (pidl == IntPtr.Zero) { return; } try { SHOpenFolderAndSelectItems(pidl, 0, null, 0); } finally { ILFree(pidl); } } public static void Front(long hwnd) { IntPtr h = new IntPtr(hwnd); if (IsIconic(h)) { ShowWindow(h, 9); } SetForegroundWindow(h); } }'\n"
+            + "$path = [System.IO.Path]::GetFullPath($env:PO_ATTACHMENT_PATH)\n"
+            + "$folder = [System.IO.Path]::GetDirectoryName($path).TrimEnd('\\')\n"
+            + "$name = [System.IO.Path]::GetFileName($path)\n"
+            + "$done = $false\n"
+            + "$seen = @()\n"
+            + "$shell = New-Object -ComObject Shell.Application\n"
+            + "foreach ($w in $shell.Windows()) {\n"
+            + "    try {\n"
+            + "        $open = $null\n"
+            + "        try { $open = $w.Document.Folder.Self.Path } catch { }\n"
+            + "        if (-not $open -and $w.LocationURL) { $open = ([System.Uri]$w.LocationURL).LocalPath }\n"
+            + "        $seen += \"[$open]\"\n"
+            + "        if ($open -and ($open.TrimEnd('\\') -ieq $folder)) {\n"
+            + "            $item = $w.Document.Folder.ParseName($name)\n"
+            + "            if (-not $item) {\n"
+            + "                foreach ($i in $w.Document.Folder.Items()) { if ($i.Path -ieq $path) { $item = $i; break } }\n"
+            + "            }\n"
+            + "            if ($item) {\n"
+            + "                $w.Document.SelectItem($item, 29)\n"
+            + "                [PoShellSelect]::Front([long]$w.HWND)\n"
+            + "                $done = $true\n"
+            + "                Write-Output 'RESULT: reused existing window'\n"
+            + "                break\n"
+            + "            }\n"
+            + "            $seen += '(folder matched but file not found in it)'\n"
+            + "        }\n"
+            + "    } catch { $seen += \"(error: $($_.Exception.Message))\" }\n"
+            + "}\n"
+            + "if (-not $done) { [PoShellSelect]::Select($path); Write-Output ('RESULT: opened a new window. Wanted [' + $folder + ']. Explorer windows seen: ' + ($seen -join ' ')) }";
+
+    // =====================================================================
+    // Rotate
+    // =====================================================================
+    /**
+     * Turns the image file of an attachment 90 degrees (clockwise by default). The file is
+     * replaced in the temp folder, and the attachment is flagged as not sent
+     * (hash cleared), so the rotated file is uploaded when the transaction is
+     * saved. Only while the attachment is being added or edited; PDFs and
+     * other non-image files cannot be rotated.
+     */
+    public JSONObject rotate(int fnRow) {
+        return rotate(fnRow, true);
+    }
+
+    /** @param fbClockwise true: 90 degrees to the right; false: to the left */
+    public JSONObject rotate(int fnRow, boolean fbClockwise) {
+        if (fnRow < 0 || fnRow >= paAttachments.size()) {
+            return error("Invalid attachment row.");
+        }
+        TransactionAttachment loAttachment = paAttachments.get(fnRow);
+        if (loAttachment.getEditMode() != EditMode.ADDNEW && loAttachment.getEditMode() != EditMode.UPDATE) {
+            return error("The attachment can be rotated only while the transaction is being edited.");
+        }
+
+        String lsFileName = loAttachment.getModel().getFileName();
+        int lnDot = lsFileName == null ? -1 : lsFileName.lastIndexOf('.');
+        String lsExt = lnDot == -1 ? "" : lsFileName.substring(lnDot + 1).toLowerCase();
+        String lsFormat;
+        switch (lsExt) {
+            case "jpg":
+            case "jpeg":
+                lsFormat = "jpg";
+                break;
+            case "png":
+            case "gif":
+            case "bmp":
+                lsFormat = lsExt;
+                break;
+            default:
+                return error("Only image attachments can be rotated.");
+        }
+
+        String lsFolder = loAttachment.getModel().getImagePath();
+        if (lsFolder == null || lsFolder.isEmpty()) {
+            lsFolder = getTempPath();
+        }
+        Path loFile = Paths.get(lsFolder, lsFileName);
+        Path loTemp = Paths.get(lsFolder, lsFileName + ".rotating");
+        try {
+            BufferedImage loSource = ImageIO.read(loFile.toFile());
+            if (loSource == null) {
+                return error("Unable to read the image " + lsFileName + ".");
+            }
+            int lnWidth = loSource.getWidth();
+            int lnHeight = loSource.getHeight();
+
+            //formats without transparency are drawn as RGB
+            boolean lbAlpha = "png".equals(lsFormat) || "gif".equals(lsFormat);
+            BufferedImage loRotated = new BufferedImage(lnHeight, lnWidth,
+                    lbAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+            AffineTransform loTurn = new AffineTransform();
+            if (fbClockwise) {
+                loTurn.translate(lnHeight, 0);
+                loTurn.rotate(Math.PI / 2);
+            } else {
+                loTurn.translate(0, lnWidth);
+                loTurn.rotate(-Math.PI / 2);
+            }
+            Graphics2D loGraphics = loRotated.createGraphics();
+            try {
+                loGraphics.drawImage(loSource, loTurn, null);
+            } finally {
+                loGraphics.dispose();
+            }
+
+            //written aside first, so a failed write does not damage the original file
+            if (!ImageIO.write(loRotated, lsFormat, loTemp.toFile())) {
+                Files.deleteIfExists(loTemp);
+                return error("Unable to rotate the image " + lsFileName + ".");
+            }
+            Files.move(loTemp, loFile, StandardCopyOption.REPLACE_EXISTING);
+
+            //changed file: new hash, and uploaded again on save
+            loAttachment.getModel().setMD5Hash("");
+            loAttachment.getModel().setSendStatus("0");
+            return success();
+        } catch (IOException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Unable to rotate " + loFile, ex);
+            try {
+                Files.deleteIfExists(loTemp);
+            } catch (IOException ignored) {
+                //nothing more to do
+            }
+            return error("Unable to rotate the image: " + ex.getMessage());
         }
     }
 

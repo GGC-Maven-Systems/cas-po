@@ -293,4 +293,31 @@ public final class PurchaseOrderQueries {
                 + " AND sSourceNo = " + SQLUtil.toSQL(fsSourceNo)
                 + " LIMIT 1";
     }
+    /**
+     * Items of the Brand / Model search (Stock ID, Brand, Model, Variant,
+     * Color). The caller adds the filters (record status, industry and
+     * category of alias a = Inventory).
+     */
+    public static String mcItem() {
+        return "SELECT"
+                + "  a.sStockIDx"
+                + ", a.sBarCodex"
+                + ", a.sDescript AS xStockDesc"
+                + ", a.nUnitPrce"
+                + ", a.sIndstCdx"
+                + ", a.sCategCd1"
+                + ", b.sModelIDx"
+                + ", b.sDescript AS xModelNme"
+                + ", c.sBrandIDx"
+                + ", c.sDescript AS xBrandNme"
+                + ", d.sVrntIDxx"
+                + ", d.sDescript AS xVrntName"
+                + ", e.sColorIDx"
+                + ", e.sDescript AS xColorNme"
+                + " FROM Inventory a"
+                + " LEFT JOIN Model b ON a.sModelIDx = b.sModelIDx"
+                + " LEFT JOIN Brand c ON b.sBrandIDx = c.sBrandIDx"
+                + " LEFT JOIN Model_Variant d ON a.sVrntIDxx = d.sVrntIDxx"
+                + " LEFT JOIN Color e ON a.sColorIDx = e.sColorIDx";
+    }
 }

@@ -46,7 +46,7 @@ public class PurchaseOrderSearch {
     private final Supplier<ClientControllers> poClients;
 
     public PurchaseOrderSearch(PurchaseOrder foPO, Supplier<ParamControllers> foParams,
-            Supplier<InvControllers> foInventory, Supplier<ClientControllers> foClients) {
+                               Supplier<InvControllers> foInventory, Supplier<ClientControllers> foClients) {
         poPO = foPO;
         poParams = foParams;
         poInventory = foInventory;
@@ -213,6 +213,7 @@ public class PurchaseOrderSearch {
         JSONObject loJSON = loBrand.searchRecord(fsValue, fbByCode, master().getIndustryID());
         if (isSuccess(loJSON)) {
             poPO.Detail(fnRow).setBrandId((String) loJSON.get("sBrandIDx"));
+            loJSON.put("sBrandDsc", loBrand.getModel().getDescription());
         }
         return loJSON;
     }
@@ -228,7 +229,7 @@ public class PurchaseOrderSearch {
      * @param fbSetBrand also copy the item's brand to the row
      */
     public JSONObject inventory(String fsValue, boolean fbByCode, int fnRow, boolean fbBySupplier,
-            boolean fbByIndustry, String fsRecordStatus, String fsLabel, boolean fbSetBrand)
+                                boolean fbByIndustry, String fsRecordStatus, String fsLabel, boolean fbSetBrand)
             throws SQLException, GuanzonException {
         Model_PO_Detail loRow = poPO.Detail(fnRow);
         Inventory loInventory = poInventory.get().Inventory();
@@ -264,7 +265,7 @@ public class PurchaseOrderSearch {
     }
 
     private JSONObject applyInventory(Model_PO_Detail foRow, int fnRow, Model_Inventory foItem, String fsLabel,
-            boolean fbSetBrand) throws SQLException, GuanzonException {
+                                      boolean fbSetBrand) throws SQLException, GuanzonException {
         String lsStockId = foItem.getStockId();
         JSONObject loUnique = poPO.rules().validateUniqueItem(fnRow, lsStockId, fsLabel + foItem.getDescription());
         if (!isSuccess(loUnique)) {

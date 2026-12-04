@@ -15,7 +15,7 @@ import org.guanzon.appdriver.agent.ShowMessageFX;
 import org.guanzon.appdriver.base.GRiderCAS;
 import org.guanzon.appdriver.base.MiscUtil;
 import org.json.simple.JSONObject;
-import ph.com.guanzongroup.cas.po.controller.PurchaseOrderMP;
+import ph.com.guanzongroup.cas.po.controller.PurchaseOrderRecipientSupport;
 import ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData;
 
 /**
@@ -25,7 +25,7 @@ import ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData;
  *
  * <p>
  * After loading the FXML, call {@link #setGRider(GRiderCAS)} and
- * {@link #setPurchaseOrder(PurchaseOrderMP)}, then {@link #loadForm()}. After
+ * {@link #setPurchaseOrder(PurchaseOrderRecipientSupport)}, then {@link #loadForm()}. After
  * the window closes, {@link #isAdded()} tells whether an address was saved.</p>
  */
 public class PurchaseOrderRecipientEmailController implements Initializable {
@@ -41,7 +41,7 @@ public class PurchaseOrderRecipientEmailController implements Initializable {
     private ComboBox<String> cmbNewType;
 
     private GRiderCAS poApp;
-    private PurchaseOrderMP poMP;
+    private PurchaseOrderRecipientSupport poPO;
     /** The saved address and its type; null until an address is added. */
     private String psAddedEmail;
     private String psAddedType;
@@ -61,19 +61,19 @@ public class PurchaseOrderRecipientEmailController implements Initializable {
     }
 
     /** The loaded (saved) purchase order. */
-    public void setPurchaseOrder(PurchaseOrderMP foPO) {
-        poMP = foPO;
+    public void setPurchaseOrder(PurchaseOrderRecipientSupport foPO) {
+        poPO = foPO;
     }
 
     /** Shows the supplier. Call after the setters. */
     public void loadForm() {
-        if (poApp == null || poMP == null) {
+        if (poApp == null || poPO == null) {
             btnAddEmail.setDisable(true);
             ShowMessageFX.Warning("The application driver or purchase order is not set.", FORM_NAME, null);
             return;
         }
         try {
-            String lsSupplier = poMP.Master().Supplier().getCompanyName();
+            String lsSupplier = poPO.Master().Supplier().getCompanyName();
             tfSupplier.setText(lsSupplier == null ? "" : lsSupplier);
         } catch (Exception ex) {
             LOG.log(Level.SEVERE, MiscUtil.getException(ex), ex);
@@ -98,7 +98,7 @@ public class PurchaseOrderRecipientEmailController implements Initializable {
         String lsAddress = tfNewEmail.getText().trim();
         String lsType = cmbNewType.getValue();
         try {
-            JSONObject loJSON = poMP.addSupplierEmail(lsAddress, tfNewContact.getText(),
+            JSONObject loJSON = poPO.addSupplierEmail(lsAddress, tfNewContact.getText(),
                     PurchaseOrderRecipientController.typeCode(lsType));
             if (!"success".equals(loJSON.get("result"))) {
                 ShowMessageFX.Warning(String.valueOf(loJSON.get("message")), FORM_NAME, null);

@@ -245,8 +245,8 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
     private void initButtons() {
         //Approve is hidden: GCircle will be in charge of approving temporarily.
         //btnSave11 (Approve) is left out of the click actions.
-        List<Button> loButtons = Arrays.asList(btnRefresh, btnUpdate, btnSave1, /*btnSave11,*/ btnReturn,
-                btnVoid, btnCancel, btnPrint, btnExport, btnVoid1, btnClose, btnClearFilter);
+        List<Button> loButtons = Arrays.asList(btnRefresh, btnUpdate, btnSave1, /*btnSave11,*/ /*btnReturn,*/
+                btnVoid, /*btnCancel,*/ btnPrint, btnExport, btnVoid1, btnClose, btnClearFilter);
         loButtons.forEach(button -> button.setOnAction(this::handleButtonAction));
 
         //nothing is typed or saved on the landing screen
@@ -256,6 +256,14 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
         //Approve is hidden: GCircle will be in charge of approving temporarily.
         btnSave11.setVisible(false);
         btnSave11.setManaged(false);
+
+        //Cancel is hidden
+        btnCancel.setVisible(false);
+        btnCancel.setManaged(false);
+
+        //Return is hidden
+        btnReturn.setVisible(false);
+        btnReturn.setManaged(false);
     }
 
     private void handleButtonAction(ActionEvent event) {
@@ -280,18 +288,20 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
 //                    runStatusAction("Approve", "Are you sure you want to approve this transaction?", false,
 //                            remarks -> po().ApproveTransaction(remarks));
 //                    break;
-                case "btnReturn":
-                    runStatusAction("Return", "Are you sure you want to return this transaction?", true,
-                            remarks -> po().ReturnTransaction(remarks));
-                    break;
+                //Return is hidden
+//                case "btnReturn":
+//                    runStatusAction("Return", "Are you sure you want to return this transaction?", true,
+//                            remarks -> po().ReturnTransaction(remarks));
+//                    break;
                 case "btnVoid":
                     runStatusAction("Void", "Are you sure you want to void this transaction?", true,
                             remarks -> po().VoidTransaction(remarks));
                     break;
-                case "btnCancel": //cancels a Confirmed / Approved purchase order
-                    runStatusAction("Cancel", "Are you sure you want to cancel this transaction?", true,
-                            remarks -> po().CancelTransaction(remarks));
-                    break;
+                //Cancel is hidden
+//                case "btnCancel": //cancels a Confirmed / Approved purchase order
+//                    runStatusAction("Cancel", "Are you sure you want to cancel this transaction?", true,
+//                            remarks -> po().CancelTransaction(remarks));
+//                    break;
                 case "btnPrint":
                     printSelected();
                     break;
@@ -410,6 +420,8 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
                 super.updateItem(item, empty);
                 if (item == null || empty) {
                     setStyle("");
+                } else if (item.due) {
+                    setStyle("-fx-background-color: #F4A6A6; -fx-text-fill: #7A0000;");
                 } else if (PurchaseOrderStatus.CONFIRMED.equals(item.status)) {
                     setStyle("-fx-background-color: #A7C7E7;");
                 } else if (PurchaseOrderStatus.VOID.equals(item.status)
@@ -488,6 +500,8 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
         } finally {
             btnRefresh.setDisable(false);
         }
+        //due purchase orders first; the order of the query is kept inside each group
+        paAllRows.sort(Comparator.comparing((Row foRow) -> !foRow.due));
         paFiltered.setAll(paAllRows);
         showPage(0);
         updateSummary();
@@ -554,8 +568,30 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
         loRow.total = MONEY.format(loRow.amount);
         loRow.status = po().POMaster(fnIndex).getConvertedTransactionStatus();
         loRow.statusText = POStatus.screenLabel(po().POMaster(fnIndex).getTransactionStatus());
+        loRow.due = isDue(loRow, fnIndex);
         loRow.printed = "1".equals(String.valueOf(po().POMaster(fnIndex).getPrint()));
         return loRow;
+    }
+
+    /**
+     * True when the PO is still active (open, returned, confirmed or approved) and
+     * its due date (transaction date + the days of its term, Term.nTermValx) is
+     * today or earlier. A PO without a term or a date is never due.
+     */
+    private boolean isDue(Row foRow, int fnIndex) throws GuanzonException, java.sql.SQLException {
+        if (foRow.dateValue == null || !isStatus(foRow, PurchaseOrderStatus.OPEN, PurchaseOrderStatus.RETURNED,
+                PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.APPROVED)) {
+            return false;
+        }
+        String lsTerm = po().POMaster(fnIndex).getTermCode();
+        if (lsTerm == null || lsTerm.trim().isEmpty() || "0".equals(lsTerm.trim())) {
+            return false;
+        }
+        Number lnDays = po().POMaster(fnIndex).Term().getTermValue();
+        if (lnDays == null) {
+            return false;
+        }
+        return !LocalDate.now().isBefore(foRow.dateValue.plusDays(Math.round(lnDays.doubleValue())));
     }
 
     private int pageCount() {
@@ -614,9 +650,11 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
         btnSave1.setDisable(!isStatus(loRow, PurchaseOrderStatus.OPEN, PurchaseOrderStatus.RETURNED));
         //Approve is hidden: GCircle will be in charge of approving temporarily.
 //        btnSave11.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED));
-        btnReturn.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED));
+        //Return is hidden
+//        btnReturn.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED));
         btnVoid.setDisable(!isStatus(loRow, PurchaseOrderStatus.OPEN, PurchaseOrderStatus.RETURNED));
-        btnCancel.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.APPROVED));
+        //Cancel is hidden
+//        btnCancel.setDisable(!isStatus(loRow, PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.APPROVED));
         btnPrint.setDisable(!isStatus(loRow, PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.POSTED));
         btnExport.setDisable(!isStatus(loRow, PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.POSTED));
         btnVoid1.setDisable(loRow == null);
@@ -803,6 +841,8 @@ public class PurchaseOrderMP_LandingController implements Initializable, ScreenI
         String transNo = "";
         String date = "";
         LocalDate dateValue;
+        /** Due date reached: shown in red and listed first. */
+        boolean due;
         String supplier = "";
         String reference = "";
         String orderType = "";

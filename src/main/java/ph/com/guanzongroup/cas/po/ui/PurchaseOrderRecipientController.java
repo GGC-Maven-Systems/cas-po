@@ -35,7 +35,7 @@ import org.guanzon.appdriver.constant.EditMode;
 import org.guanzon.appdriver.constant.RecordStatus;
 import org.guanzon.cas.parameter.model.Model_Supplier_Email;
 import org.json.simple.JSONObject;
-import ph.com.guanzongroup.cas.po.controller.PurchaseOrderMP;
+import ph.com.guanzongroup.cas.po.controller.PurchaseOrderRecipientSupport;
 import ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData;
 
 /**
@@ -53,7 +53,7 @@ import ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData;
  *
  * <p>
  * After loading the FXML, call {@link #setGRider(GRiderCAS)} and
- * {@link #setPurchaseOrder(PurchaseOrderMP)}, then {@link #loadForm()}.</p>
+ * {@link #setPurchaseOrder(PurchaseOrderRecipientSupport)}, then {@link #loadForm()}.</p>
  */
 public class PurchaseOrderRecipientController implements Initializable {
 
@@ -84,7 +84,7 @@ public class PurchaseOrderRecipientController implements Initializable {
 
     private final ObservableList<RecipientRow> paRows = FXCollections.observableArrayList();
     private GRiderCAS poApp;
-    private PurchaseOrderMP poMP;
+    private PurchaseOrderRecipientSupport poPO;
 
     @Override
     public void initialize(URL url, ResourceBundle rb) {
@@ -114,13 +114,13 @@ public class PurchaseOrderRecipientController implements Initializable {
     }
 
     /** The loaded (saved) purchase order. */
-    public void setPurchaseOrder(PurchaseOrderMP foPO) {
-        poMP = foPO;
+    public void setPurchaseOrder(PurchaseOrderRecipientSupport foPO) {
+        poPO = foPO;
     }
 
     /** Shows the recipients. Call after the setters. */
     public void loadForm() {
-        if (poApp == null || poMP == null) {
+        if (poApp == null || poPO == null) {
             ShowMessageFX.Warning("The application driver or purchase order is not set.", FORM_NAME, null);
             return;
         }
@@ -152,14 +152,14 @@ public class PurchaseOrderRecipientController implements Initializable {
     /** Loads the header and the supplier emails. */
     private void loadRecord() {
         try {
-            tfTransactionNo.setText(poMP.Master().getTransactionNo());
-            String lsSupplier = poMP.Master().Supplier().getCompanyName();
+            tfTransactionNo.setText(poPO.Master().getTransactionNo());
+            String lsSupplier = poPO.Master().Supplier().getCompanyName();
             tfCustomerName.setText(lsSupplier == null ? "" : lsSupplier);
-            Date ldDate = poMP.Master().getTransactionDate();
+            Date ldDate = poPO.Master().getTransactionDate();
             dpInquiryDate.setValue(ldDate == null ? null : new java.sql.Date(ldDate.getTime()).toLocalDate());
 
             paRows.clear();
-            for (Model_Supplier_Email loEmail : poMP.getSupplierEmails()) {
+            for (Model_Supplier_Email loEmail : poPO.getSupplierEmails()) {
                 String lsContact = loEmail.getContactPerson();
                 paRows.add(new RecipientRow(String.valueOf(paRows.size() + 1),
                         loEmail.getEmailAddress().trim(),
@@ -195,7 +195,7 @@ public class PurchaseOrderRecipientController implements Initializable {
             // Pass the data to the modal controller
             PurchaseOrderRecipientEmailController modalController = loader.getController();
             modalController.setGRider(poApp);
-            modalController.setPurchaseOrder(poMP);
+            modalController.setPurchaseOrder(poPO);
             modalController.loadForm();   // must be AFTER the setters
 
             Stage modalStage = new Stage();
@@ -243,7 +243,7 @@ public class PurchaseOrderRecipientController implements Initializable {
             return;
         }
         try {
-            JSONObject loJSON = poMP.setSupplierEmailStatus(loRow.psAddress, fbActive);
+            JSONObject loJSON = poPO.setSupplierEmailStatus(loRow.psAddress, fbActive);
             if (!isSuccess(loJSON)) {
                 ShowMessageFX.Warning(String.valueOf(loJSON.get("message")), FORM_NAME, null);
                 return;
@@ -257,7 +257,7 @@ public class PurchaseOrderRecipientController implements Initializable {
     }
 
     private boolean checkMaintain() {
-        if (poMP != null && poMP.canMaintainSupplierEmails()) {
+        if (poPO != null && poPO.canMaintainSupplierEmails()) {
             return true;
         }
         ShowMessageFX.Warning("Only a system administrator can maintain supplier email addresses.", FORM_NAME, null);
@@ -277,8 +277,8 @@ public class PurchaseOrderRecipientController implements Initializable {
     }
 
     private boolean isEntryMode() {
-        return poMP != null
-                && (poMP.getEditMode() == EditMode.ADDNEW || poMP.getEditMode() == EditMode.UPDATE);
+        return poPO != null
+                && (poPO.getEditMode() == EditMode.ADDNEW || poPO.getEditMode() == EditMode.UPDATE);
     }
 
     private void close() {
@@ -287,17 +287,17 @@ public class PurchaseOrderRecipientController implements Initializable {
 
     /** Label of a Supplier_Email.cRecpient code; "To" when empty or unknown. */
     private static String typeLabel(String fsCode) {
-        if (PurchaseOrderMP.RECIPIENT_CC.equals(fsCode)) {
+        if (PurchaseOrderStaticData.RECIPIENT_CODE_CC.equals(fsCode)) {
             return PurchaseOrderStaticData.RECIPIENT_TYPE_CC;
         }
-        return PurchaseOrderMP.RECIPIENT_BCC.equals(fsCode) ? PurchaseOrderStaticData.RECIPIENT_TYPE_BCC : PurchaseOrderStaticData.RECIPIENT_TYPE_TO;
+        return PurchaseOrderStaticData.RECIPIENT_CODE_BCC.equals(fsCode) ? PurchaseOrderStaticData.RECIPIENT_TYPE_BCC : PurchaseOrderStaticData.RECIPIENT_TYPE_TO;
     }
 
     static String typeCode(String fsLabel) {
         if (PurchaseOrderStaticData.RECIPIENT_TYPE_CC.equals(fsLabel)) {
-            return PurchaseOrderMP.RECIPIENT_CC;
+            return PurchaseOrderStaticData.RECIPIENT_CODE_CC;
         }
-        return PurchaseOrderStaticData.RECIPIENT_TYPE_BCC.equals(fsLabel) ? PurchaseOrderMP.RECIPIENT_BCC : PurchaseOrderMP.RECIPIENT_TO;
+        return PurchaseOrderStaticData.RECIPIENT_TYPE_BCC.equals(fsLabel) ? PurchaseOrderStaticData.RECIPIENT_CODE_BCC : PurchaseOrderStaticData.RECIPIENT_CODE_TO;
     }
 
     private static boolean isSuccess(JSONObject foJSON) {

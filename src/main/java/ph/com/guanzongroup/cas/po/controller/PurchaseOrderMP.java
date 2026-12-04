@@ -32,6 +32,21 @@ import ph.com.guanzongroup.cas.po.model.Model_Send_Mail_Master;
 import ph.com.guanzongroup.cas.po.services.PurchaseOrderControllers;
 import ph.com.guanzongroup.cas.po.services.PurchaseOrderModels;
 import ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.ORDER_REGULAR;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.ORDER_INDENT;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.ORDER_URGENT;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.ORDER_SPECIAL;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.ORDER_BULK;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.ADDITIONAL_INFO;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.STATUS_PAID;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.MAIL_SENDER;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.MAIL_TO_LENGTH;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.MAIL_CC_LENGTH;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.MAIL_PENDING;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.EMAIL_PATTERN;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.RECIPIENT_CODE_TO;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.RECIPIENT_CODE_CC;
+import static ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData.RECIPIENT_CODE_BCC;
 import ph.com.guanzongroup.cas.poqt.services.QuotationControllers;
 import ph.com.guanzongroup.cas.po.status.POStatus;
 import ph.com.guanzongroup.cas.po.status.PurchaseOrderStatus;
@@ -57,7 +72,7 @@ import org.json.simple.parser.ParseException;
  * <li>attachments removable only while editable (PO-BR-037);</li>
  * <li>outstanding quantity, balance, overdue (PO-BR-024/026, PO-FR-017);</li>
  * <li>lists, status history and printing (PO-BR-020/029/038);</li>
- * <li>queuing the email to the supplier when a PO is confirmed;</li>
+ * <li>queuing the email to the supplier when a PO is approved;</li>
  * <li>the bundle / promo information of a line (PO-BR-030).</li>
  * </ul>
  *
@@ -66,37 +81,15 @@ import org.json.simple.parser.ParseException;
  * ceilings, direct PO reason, authority matrix) belong in
  * {@link PurchaseOrder_MP}.</p>
  */
-public class PurchaseOrderMP extends PurchaseOrder {
+public class PurchaseOrderMP extends PurchaseOrder implements PurchaseOrderRecipientSupport {
 
     private static final Logger LOG = Logger.getLogger(PurchaseOrderMP.class.getName());
 
-    // PO_Master.cOrdrType
-    public static final String ORDER_REGULAR = "0";
-    public static final String ORDER_INDENT = "1";
-    public static final String ORDER_URGENT = "2";
-    public static final String ORDER_SPECIAL = "3";
-    public static final String ORDER_BULK = "4";
 
-    /** PO_Detail column for the bundle / promo information. */
-    private static final String ADDITIONAL_INFO = "sAddlInfo";
 
-    /** cTranStat set by Finance when the PO is paid. */
-    private static final String STATUS_PAID = "6";
 
-    /** Sender of the supplier email. */
-    private static final String MAIL_SENDER = "procurement@guanzongroup.com.ph";
 
-    // Supplier_Email.cRecpient. CHECK: these must match the codes in your database.
-    public static final String RECIPIENT_TO = "0";
-    public static final String RECIPIENT_CC = "1";
-    public static final String RECIPIENT_BCC = "2";
 
-    // Send_Mail_Master column sizes
-    private static final int MAIL_TO_LENGTH = 256;
-    private static final int MAIL_CC_LENGTH = 512;
-    /** Send_Mail_Master.cStatusxx of an email that is not sent yet. */
-    private static final String MAIL_PENDING = "0";
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("[^@\\s,;]+@[^@\\s,;]+\\.[^@\\s,;]+");
 
     /** Purchase orders loaded by getPurchaseOrder / getConfirmedPurchaseOrder. */
     private List<Model_PO_Master> paPOMaster = new ArrayList<>();
@@ -157,11 +150,11 @@ public class PurchaseOrderMP extends PurchaseOrder {
             return loJSON;
         }
 
-        //the supplier email is saved in this same transaction: if it fails, the confirmation rolls back
-        if (PurchaseOrderStatus.CONFIRMED.equals(fsStatus)) {
+        //the supplier email is saved in this same transaction: if it fails, the approval rolls back
+        if (PurchaseOrderStatus.APPROVED.equals(fsStatus)) {
             loJSON = queueSupplierMail(true);
             if (!isSuccess(loJSON)) {
-                return errorJSON("The purchase order was not confirmed. "
+                return errorJSON("The purchase order was not approved. "
                         + "The supplier email could not be queued: " + loJSON.get("message"));
             }
         }
@@ -258,7 +251,7 @@ public class PurchaseOrderMP extends PurchaseOrder {
             loadAttachments();
         }
 
-        //the supplier email is queued inside the confirmation transaction (processStatusChange)
+        //the supplier email is queued inside the approval transaction (processStatusChange)
         loJSON = super.ConfirmTransaction(remarks);
         refreshStatus();
         if (!isSuccess(loJSON)) {
@@ -268,7 +261,7 @@ public class PurchaseOrderMP extends PurchaseOrder {
         //auto-approve: the main approval procedure, the same one General Inventory runs
         loJSON = super.ApproveTransaction("Auto-approve after confirmation.");
         refreshStatus();
-        return result(loJSON);
+        return result(sendMailIfApproved(loJSON));
     }
 
     /**
@@ -289,9 +282,11 @@ public class PurchaseOrderMP extends PurchaseOrder {
             return result(loJSON);
         }
 
+
+
         loJSON = super.ApproveTransaction(remarks);
         refreshStatus();
-        return result(loJSON);
+        return result(sendMailIfApproved(loJSON));
     }
 
     /**
@@ -1142,28 +1137,65 @@ public class PurchaseOrderMP extends PurchaseOrder {
     }
 
     /**
-     * Saves the Send_Mail_Master record of a confirmed PO with the supplier's
-     * active email addresses, each by Supplier_Email.cRecpient:
-     * 0 = To (sMailToxx), 1 = CC (sMailCCxx), 2 = BCC (sMailBCCx).
-     * A record that is still pending (e.g. the PO was returned and confirmed
-     * again) is updated.
+     * Sends the PO's queued email. The PDF is exported again first, so it shows
+     * the saved status and approvers. Call only after the email record is
+     * committed.
      */
-    public JSONObject queueSupplierMail() throws SQLException, GuanzonException, CloneNotSupportedException {
-        return queueSupplierMail(false);
+    public JSONObject sendSupplierMail() {
+        try {
+            JSONObject loJSON = PdfExporter().export(getMailPdfFormat());
+            if (!isSuccess(loJSON)) {
+                return result(loJSON);
+            }
+            String lsFolder = new java.io.File((String) loJSON.get("path")).getParent();
+
+            String lsMailNo = savedMailNo();
+            if (lsMailNo.isEmpty()) {
+                return result(errorJSON("There is no queued email for this purchase order."));
+            }
+            return result(createMailSender().send(createSendMailMaster(), lsMailNo, lsFolder));
+        } catch (SQLException | GuanzonException | RuntimeException ex) {
+            LOG.log(Level.SEVERE, MiscUtil.getException(ex), ex);
+            return result(errorJSON("Unable to send the email: " + MiscUtil.getException(ex)));
+        }
+    }
+
+    /** Sends every unsent email in Send_Mail_Master. */
+    public JSONObject sendPendingMails() {
+        return result(createMailSender().sendAllPending(this::createSendMailMaster,
+                System.getProperty("sys.default.path.config") + "/temp"));
+    }
+
+    /**
+     * Sends the supplier email once the approval is saved. A sending problem does
+     * not undo the approval: the result stays "success" and its message says why
+     * the email was not sent.
+     */
+    private JSONObject sendMailIfApproved(JSONObject foApproval) {
+        //not approved yet (error, pending authorization), or the parent has not committed
+        if (!isSuccess(foApproval) || pbWthParent
+                || !PurchaseOrderStatus.APPROVED.equals(Master().getTransactionStatus())) {
+            return foApproval;
+        }
+        JSONObject loMail = sendSupplierMail();
+        if (!isSuccess(loMail)) {
+            return successJSON("Transaction approved successfully.\n" + loMail.get("message"));
+        }
+        return foApproval;
     }
 
     /**
      * @param fbInStatusTransaction true when called inside the status-change
-     * transaction (Confirm): the status is not saved yet, so it is not checked,
+     * transaction (Approve): the status is not saved yet, so it is not checked,
      * and the email record is saved without its own transaction so that an error
-     * rolls back the whole confirmation.
+     * rolls back the whole approval.
      */
     private JSONObject queueSupplierMail(boolean fbInStatusTransaction)
             throws SQLException, GuanzonException, CloneNotSupportedException {
         if (!fbInStatusTransaction
-                && !Arrays.asList(PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.APPROVED,
+                && !Arrays.asList(PurchaseOrderStatus.APPROVED,
                 PurchaseOrderStatus.POSTED, STATUS_PAID).contains(Master().getTransactionStatus())) {
-            return result(errorJSON("Only confirmed purchase orders can be emailed."));
+            return result(errorJSON("Only approved purchase orders can be emailed."));
         }
 
         List<String> laTo = new ArrayList<>();
@@ -1175,11 +1207,11 @@ public class PurchaseOrderMP extends PurchaseOrder {
             }
             String lsAddress = loEmail.getEmailAddress().trim();
             String lsType = loEmail.getRecipientType();
-            if (RECIPIENT_TO.equals(lsType)) {
+            if (RECIPIENT_CODE_TO.equals(lsType)) {
                 laTo.add(lsAddress);
-            } else if (RECIPIENT_CC.equals(lsType)) {
+            } else if (RECIPIENT_CODE_CC.equals(lsType)) {
                 laCC.add(lsAddress);
-            } else if (RECIPIENT_BCC.equals(lsType)) {
+            } else if (RECIPIENT_CODE_BCC.equals(lsType)) {
                 laBCC.add(lsAddress);
             }
         }
@@ -1310,7 +1342,11 @@ public class PurchaseOrderMP extends PurchaseOrder {
 
     /** The PDF layouts this industry can export; add its own with register(...). */
     protected PurchaseOrderPdfExporter createPdfExporter() {
-        return new PurchaseOrderPdfExporter(this, poGRider, Audit());
+        //MP layout for the supplier email
+        return new PurchaseOrderPdfExporter(this, poGRider, Audit())
+                .register(PurchaseOrderStaticData.Printing_CAR_MC_MPUnit_Appliance, "PurchaseOrderMPToEmail.jrxml");
+        //to pick the layout by industry / category instead (null = any), add for example:
+        //  .registerFor("<industry id>", "<category code>", "<report file>")
     }
 
     public PurchaseOrderPdfExporter PdfExporter() {
@@ -1328,6 +1364,11 @@ public class PurchaseOrderMP extends PurchaseOrder {
     /** A new email record each call (a new factory, so nothing is reused). */
     protected SendMailMaster createSendMailMaster() throws SQLException, GuanzonException {
         return new PurchaseOrderControllers(poGRider, logwrapr).SendMailMaster();
+    }
+
+    /** Sends the queued email; override to send it another way. */
+    protected EmailSender createMailSender() {
+        return new EmailSender(poGRider);
     }
 
     public PurchaseOrderSourceDocuments SourceDocuments() {

@@ -4,10 +4,7 @@ import org.guanzon.appdriver.base.GRiderCAS;
 import org.guanzon.appdriver.base.GuanzonException;
 import org.guanzon.appdriver.base.LogWrapper;
 import org.guanzon.cas.parameter.Barangay;
-import ph.com.guanzongroup.cas.po.controller.PurchaseOrder;
-import ph.com.guanzongroup.cas.po.controller.PurchaseOrderGeneral;
-import ph.com.guanzongroup.cas.po.controller.PurchaseOrderRegistry;
-import ph.com.guanzongroup.cas.po.controller.SendMailMaster;
+import ph.com.guanzongroup.cas.po.controller.*;
 
 import java.sql.SQLException;
 
@@ -32,6 +29,9 @@ public class PurchaseOrderControllers {
     private LogWrapper poLogWrapper;
 
     private PurchaseOrderGeneral poGeneral;
+    private PurchaseOrderMC poMC;
+    private PurchaseOrderMCSP poMCSP;
+    private PurchaseOrderMP poMP;
     private SendMailMaster poSendMailMaster;
 
     public PurchaseOrderControllers(GRiderCAS applicationDriver, LogWrapper logWrapper) {
@@ -48,6 +48,37 @@ public class PurchaseOrderControllers {
             poGeneral = setUp(new PurchaseOrderGeneral());
         }
         return poGeneral;
+    }
+    /** MC Inventory controller (one instance per factory). */
+    public PurchaseOrderMC PurchaseOrderMC() {
+        if (!hasDriver("PurchaseOrderMC")) {
+            return null;
+        }
+        if (poMC == null) {
+            poMC = setUp(new PurchaseOrderMC());
+        }
+        return poMC;
+    }
+    /** MC SP Inventory controller (one instance per factory). */
+    public PurchaseOrderMCSP PurchaseOrderMCSP() {
+        if (!hasDriver("PurchaseOrderMCSP")) {
+            return null;
+        }
+        if (poMCSP == null) {
+            poMCSP = setUp(new PurchaseOrderMCSP());
+        }
+        return poMCSP;
+    }
+
+    /** MP Inventory controller (one instance per factory). */
+    public PurchaseOrderMP PurchaseOrderMP() {
+        if (!hasDriver("PurchaseOrderMP")) {
+            return null;
+        }
+        if (poMP == null) {
+            poMP = setUp(new PurchaseOrderMP());
+        }
+        return poMP;
     }
 
     public SendMailMaster SendMailMaster() throws SQLException, GuanzonException {

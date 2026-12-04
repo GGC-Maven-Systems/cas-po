@@ -103,13 +103,13 @@ public class PurchaseOrderMPApp extends Application {
                 loController = new PurchaseOrderMP_EntryController();
                 lsFxml = "PurchaseOrderMP_Confirmation.fxml";
                 lsTitle = "Purchase Order Confirmation - MP (new controller)";
-                lsMenuController = "PurchaseOrder_ConfirmationController";
+                lsMenuController = "PurchaseOrderMP_ConfirmationController";
                 break;
             case "landing":
                 loController = new PurchaseOrderMP_LandingController();
                 lsFxml = "PurchaseOrderMP_Landing.fxml";
                 lsTitle = "Purchase Order Landing - MP (new controller)";
-                lsMenuController = "PurchaseOrder_LandingController";
+                lsMenuController = "PurchaseOrderMP_LandingController";
                 break;
             default:
                 loController = new PurchaseOrderMP_EntryController();
@@ -141,6 +141,7 @@ public class PurchaseOrderMPApp extends Application {
         foStage.setWidth(loBounds.getWidth());
         foStage.setHeight(loBounds.getHeight());
         foStage.show();
+        System.out.println("Loaded user: " + poApp.getUserID() +"-"+  poApp.getUserLevel() + "account");
     }
 
     /**
@@ -218,6 +219,8 @@ public class PurchaseOrderMPApp extends Application {
         }
         System.setProperty("sys.default.client.token", fsConfig + "/client.token");
         System.setProperty("sys.default.access.token", fsConfig + "/access.token");
+
+
         return true;
     }
 }

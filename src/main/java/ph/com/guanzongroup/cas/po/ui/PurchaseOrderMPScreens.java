@@ -35,12 +35,12 @@ public class PurchaseOrderMPScreens implements ScreenProvider {
         return Arrays.asList(
                 ScreenEntry.of(PurchaseOrderMP_EntryController.class,
                         VIEWS + "PurchaseOrderMP_Entry.fxml",
-                        INTEGSYS + "PurchaseOrder_EntryController"),
+                        INTEGSYS + "PurchaseOrderMP_EntryController"),
                 ScreenEntry.of(PurchaseOrderMP_LandingController.class,
                         VIEWS + "PurchaseOrderMP_Landing.fxml",
-                        INTEGSYS + "PurchaseOrder_LandingController"),
+                        INTEGSYS + "PurchaseOrderMP_LandingController"),
                 ScreenEntry.of(PurchaseOrderMP_EntryController.class,
                         VIEWS + "PurchaseOrderMP_History.fxml",
-                        INTEGSYS + "PurchaseOrder_HistoryController"));
+                        INTEGSYS + "PurchaseOrderMP_HistoryController"));
     }
 }

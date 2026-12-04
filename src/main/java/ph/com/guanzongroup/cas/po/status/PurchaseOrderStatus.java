@@ -21,6 +21,7 @@ public final class PurchaseOrderStatus {
     public static final String CANCELLED = "3";
     public static final String VOID = "4";
     public static final String APPROVED = "5";
+    public static final String APPROVED_PLUS = "E";
     public static final String POSTED = "6";
     public static final String RETURNED = "9";
 

@@ -942,6 +942,7 @@ public abstract class PurchaseOrder extends Transaction {
         return result(Search().pickInventory(stockId, row, "Barcode: ", false));
     }
 
+
     private PurchaseOrderSuggestions poSuggestions;
 
     protected PurchaseOrderSuggestions createSuggestions() {
@@ -1098,6 +1099,10 @@ public abstract class PurchaseOrder extends Transaction {
         if (!isSuccess(loJSON)) {
             return loJSON;
         }
+        System.out.println("MATRIX user=" + poGRider.getUserID()
+                + " allowSys=" + loCheck.isAllowSys()
+                + " authOkay=" + loCheck.isAuthOkay()
+                + " authType=" + ((JSONObject) loMatrix.get(0)).get("sAuthType"));
         foCheck[0] = loCheck;
 
         //already approved by all authorizing personnel

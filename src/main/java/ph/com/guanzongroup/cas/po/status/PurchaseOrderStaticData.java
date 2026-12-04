@@ -34,12 +34,46 @@ public final class PurchaseOrderStaticData {
     public static final String RECIPIENT_FXML = "/ph/com/guanzongroup/cas/po/ui/PurchaseOrderRecipient.fxml";
     public static final String RECIPIENT_EMAIL_FXML = "/ph/com/guanzongroup/cas/po/ui/PurchaseOrderRecipientEmail.fxml";
 
-    /** Recipient type labels (display only; the stored codes are PurchaseOrderMP.RECIPIENT_*). */
+    /** Recipient type labels (display only; the stored codes are RECIPIENT_CODE_*). */
     public static final String RECIPIENT_TYPE_TO = "To";
     public static final String RECIPIENT_TYPE_CC = "CC";
     public static final String RECIPIENT_TYPE_BCC = "BCC";
     public static final ObservableList<String> RECIPIENT_TYPES =
             FXCollections.observableArrayList(RECIPIENT_TYPE_TO, RECIPIENT_TYPE_CC, RECIPIENT_TYPE_BCC);
+
+    // ===== PO_Master.cOrdrType (same order as ORDER_TYPE_CODE) =====
+    public static final String ORDER_REGULAR = "0";
+    public static final String ORDER_INDENT = "1";
+    public static final String ORDER_URGENT = "2";
+    public static final String ORDER_SPECIAL = "3";
+    public static final String ORDER_BULK = "4";
+
+    /** PO_Detail column for the bundle / promo information. */
+    public static final String ADDITIONAL_INFO = "sAddlInfo";
+
+    /** cTranStat set by Finance when the PO is paid. */
+    public static final String STATUS_PAID = "6";
+
+    // ===== Supplier email =====
+
+    /** Sender of the supplier email. */
+    public static final String MAIL_SENDER = "procurement@guanzongroup.com.ph";
+
+    /** Supplier_Email.cRecpient codes. CHECK: these must match the codes in your database. */
+    public static final String RECIPIENT_CODE_TO = "0";
+    public static final String RECIPIENT_CODE_CC = "1";
+    public static final String RECIPIENT_CODE_BCC = "2";
+
+    /** Send_Mail_Master column sizes. */
+    public static final int MAIL_TO_LENGTH = 256;
+    public static final int MAIL_CC_LENGTH = 512;
+
+    /** Send_Mail_Master.cStatusxx of an email that is not sent yet. */
+    public static final String MAIL_PENDING = "0";
+
+    public static final java.util.regex.Pattern EMAIL_PATTERN =
+            java.util.regex.Pattern.compile("[^@\\s,;]+@[^@\\s,;]+\\.[^@\\s,;]+");
+
 
     /**
      * Inventory type code of a detail row whose barcode and description can be

@@ -187,6 +187,11 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
     private double mouseAnchorX;
     private double mouseAnchorY;
     private double scaleFactor = 1.0;
+    /** Rotate left / right buttons at the bottom centre of the attachment preview. */
+    private static final double ROTATE_BUTTON_SIZE = 30;
+    private final Button btnRotateLeft = new Button("\u21B6");
+    private final Button btnRotateRight = new Button("\u21B7");
+    private final HBox hbRotate = new HBox(10, btnRotateLeft, btnRotateRight);
     private int currentIndex = 0;
     double ldstackPaneWidth = 0;
     double ldstackPaneHeight = 0;
@@ -1100,6 +1105,10 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
                                 // Optional: add some margin
                                 StackPane.setMargin(btnArrowLeft, new Insets(0, 0, 0, 10));
                                 StackPane.setMargin(btnArrowRight, new Insets(0, 10, 0, 0));
+
+                                //a new image starts upright
+                                imageView.setRotate(0);
+                                showRotateButton();
 
                             } else {
                                 // ----- PDF VIEW -----
@@ -2860,6 +2869,24 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
     }
 
     private void initAttachmentPreviewPane() {
+        //double click on the preview (image or PDF): open the stored folder with the file selected
+        //(selected again when the folder is already open); the arrow / rotate buttons are ignored
+        stackPane1.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+            if (event.getClickCount() != 2 || attachment_data.isEmpty() || pnAttachment < 0) {
+                return;
+            }
+            Node loTarget = event.getTarget() instanceof Node ? (Node) event.getTarget() : null;
+            while (loTarget != null && loTarget != stackPane1) {
+                if (loTarget instanceof Button) {
+                    return;
+                }
+                loTarget = loTarget.getParent();
+            }
+            JSONObject loOpen = po().Attachments().showInFolder(pnAttachment);
+            if (!"success".equals(loOpen.get("result"))) {
+                ShowMessageFX.Warning(String.valueOf(loOpen.get("message")), psFormName, null);
+            }
+        });
         stackPane1.layoutBoundsProperty().addListener((observable, oldBounds, newBounds) -> {
             stackPane1.setClip(new javafx.scene.shape.Rectangle(
                     newBounds.getMinX(),
@@ -2971,7 +2998,54 @@ public class PurchaseOrderMP_EntryController implements Initializable, ScreenInt
                 || imageBounds.getMinY() > clipBounds.getMaxY();
     }
 
+    /**
+     * While editing, the attachment file itself is rotated (PurchaseOrderAttachments.rotate)
+     * and uploaded again on save; otherwise only the view is turned.
+     */
+    private void rotateAttachmentImage(boolean fbClockwise) {
+        if (pnEditMode != EditMode.ADDNEW && pnEditMode != EditMode.UPDATE) {
+            imageView.setRotate((imageView.getRotate() + (fbClockwise ? 90 : 270)) % 360);
+            return;
+        }
+        JSONObject loResult = po().Attachments().rotate(pnAttachment, fbClockwise);
+        if (!"success".equals(loResult.get("result"))) {
+            ShowMessageFX.Warning(String.valueOf(loResult.get("message")), psFormName, null);
+            return;
+        }
+        loadRecordAttachment(true); //shows the rotated file
+    }
+
+    /** Same look as the next / previous buttons: their style classes, style and size. */
+    private void styleLikeArrow(Button foButton, String fsTip, boolean fbClockwise) {
+        foButton.getStyleClass().setAll(btnArrowRight.getStyleClass());
+        //smaller than the next / previous buttons, with a larger icon
+        foButton.setStyle(btnArrowRight.getStyle() + ";-fx-font-size: 20px; -fx-padding: 0;");
+        foButton.setPrefSize(ROTATE_BUTTON_SIZE, ROTATE_BUTTON_SIZE);
+        foButton.setMinSize(ROTATE_BUTTON_SIZE, ROTATE_BUTTON_SIZE);
+        foButton.setMaxSize(ROTATE_BUTTON_SIZE, ROTATE_BUTTON_SIZE);
+        foButton.setTooltip(new Tooltip(fsTip));
+        foButton.setFocusTraversable(false);
+        foButton.setOnAction(e -> rotateAttachmentImage(fbClockwise));
+    }
+
+    /** Adds the Rotate left / right buttons (bottom centre of the preview) for an image; PDFs have none. */
+    private void showRotateButton() {
+        if (btnRotateLeft.getOnAction() == null) {
+            styleLikeArrow(btnRotateLeft, "Rotate left", false);
+            styleLikeArrow(btnRotateRight, "Rotate right", true);
+            hbRotate.setAlignment(Pos.CENTER);
+            hbRotate.setPickOnBounds(false);
+            hbRotate.setMaxSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
+        }
+        if (!stackPane1.getChildren().contains(hbRotate)) {
+            stackPane1.getChildren().add(hbRotate);
+        }
+        StackPane.setAlignment(hbRotate, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(hbRotate, new Insets(0, 0, 10, 0));
+    }
+
     private void resetImageBounds() {
+        imageView.setRotate(0);
         imageView.setScaleX(1.0);
         imageView.setScaleY(1.0);
         imageView.setTranslateX(0);
