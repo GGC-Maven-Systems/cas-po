@@ -1,5 +1,6 @@
 package ph.com.guanzongroup.cas.po.ui;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.guanzon.appdriver.agent.screen.ScreenAction;
@@ -37,6 +38,89 @@ public class PurchaseOrderScreens implements ScreenProvider {
 
     @Override
     public List<ScreenEntry> getScreens() {
+        List<ScreenEntry> laScreens = new ArrayList<>(generalScreens());
+        laScreens.addAll(industryScreens());
+        return laScreens;
+    }
+
+    private static ScreenAction[] entryActions() {
+        return new ScreenAction[]{ScreenAction.of("NEW", "New"),
+            ScreenAction.of("UPDATE", "Update"),
+            ScreenAction.of("PRINT", "Print"),
+            ScreenAction.of("ATTACH", "Add / remove attachments")};
+    }
+
+    private static ScreenAction[] confirmationActions() {
+        return new ScreenAction[]{ScreenAction.of("UPDATE", "Update"),
+            ScreenAction.of("CONFIRM", "Confirm"),
+            ScreenAction.of("RETURN", "Return"),
+            ScreenAction.of("VOID", "Void"),
+            ScreenAction.of("PRINT", "Print"),
+            ScreenAction.of("ATTACH", "Add / remove attachments")};
+    }
+
+    private static ScreenAction[] approvalActions() {
+        return new ScreenAction[]{ScreenAction.of("UPDATE", "Update"),
+            ScreenAction.of("APPROVE", "Approve"),
+            ScreenAction.of("RETURN", "Return"),
+            ScreenAction.of("VOID", "Void"),
+            ScreenAction.of("PRINT", "Print")};
+    }
+
+    private static ScreenAction[] historyActions() {
+        return new ScreenAction[]{ScreenAction.of("PRINT", "Print"),
+            ScreenAction.of("RECEIVE", "Receive (forward to Purchase Receiving)"),
+            ScreenAction.of("ATTACH", "Add / remove attachments")};
+    }
+
+    /** integsys menu objects of one PO step for some industries, e.g. PurchaseOrder_EntryMCController. */
+    private static String[] keys(String fsStep, String... faIndustries) {
+        String[] laKeys = new String[faIndustries.length];
+        for (int lnCtr = 0; lnCtr < faIndustries.length; lnCtr++) {
+            laKeys[lnCtr] = INTEGSYS + "PurchaseOrder_" + fsStep + faIndustries[lnCtr] + "Controller";
+        }
+        return laKeys;
+    }
+
+    /**
+     * The industries' PO screens (integsys PurchaseOrder_EntryMC, _ConfirmationLP,
+     * ...): the General screens with the industry's {@link PurchaseOrderProfile}.
+     * The system monitor still opens POs in the General History screen.
+     */
+    private static List<ScreenEntry> industryScreens() {
+        List<ScreenEntry> laScreens = new ArrayList<>();
+        //SP Car, SP MC, Monarch Hospitality
+        String[] laSpareParts = {"SPCar", "SPMC", "MonarchHospitality"};
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.EntrySpareParts.class, VIEWS + "PurchaseOrderGeneral_Entry.fxml", keys("Entry", laSpareParts)).withActions(entryActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ConfirmationSpareParts.class, VIEWS + "PurchaseOrderGeneral_Confirmation.fxml", keys("Confirmation", laSpareParts)).withActions(confirmationActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ApprovalSpareParts.class, VIEWS + "PurchaseOrder_Approval.fxml", keys("Approval", laSpareParts)).withActions(approvalActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.HistorySpareParts.class, VIEWS + "PurchaseOrderGeneral_History.fxml", keys("History", laSpareParts)).withActions(historyActions()));
+        //MC
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.EntryUnits.class, VIEWS + "PurchaseOrderGeneral_Entry.fxml", keys("Entry", "MC")).withActions(entryActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ConfirmationUnits.class, VIEWS + "PurchaseOrderGeneral_Confirmation.fxml", keys("Confirmation", "MC")).withActions(confirmationActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ApprovalUnits.class, VIEWS + "PurchaseOrder_Approval.fxml", keys("Approval", "MC")).withActions(approvalActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.HistoryUnits.class, VIEWS + "PurchaseOrderGeneral_History.fxml", keys("History", "MC")).withActions(historyActions()));
+        //Car
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.EntryUnitsPreOwned.class, VIEWS + "PurchaseOrderGeneral_Entry.fxml", keys("Entry", "Car")).withActions(entryActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ConfirmationUnitsPreOwned.class, VIEWS + "PurchaseOrderGeneral_Confirmation.fxml", keys("Confirmation", "Car")).withActions(confirmationActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ApprovalUnitsPreOwned.class, VIEWS + "PurchaseOrder_Approval.fxml", keys("Approval", "Car")).withActions(approvalActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.HistoryUnitsPreOwned.class, VIEWS + "PurchaseOrderGeneral_History.fxml", keys("History", "Car")).withActions(historyActions()));
+        //MP, Appliances
+        String[] laUnitsBarcode = {"MP", "Appliances"};
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.EntryUnitsBarcode.class, VIEWS + "PurchaseOrderGeneral_Entry.fxml", keys("Entry", laUnitsBarcode)).withActions(entryActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ConfirmationUnitsBarcode.class, VIEWS + "PurchaseOrderGeneral_Confirmation.fxml", keys("Confirmation", laUnitsBarcode)).withActions(confirmationActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ApprovalUnitsBarcode.class, VIEWS + "PurchaseOrder_Approval.fxml", keys("Approval", laUnitsBarcode)).withActions(approvalActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.HistoryUnitsBarcode.class, VIEWS + "PurchaseOrderGeneral_History.fxml", keys("History", laUnitsBarcode)).withActions(historyActions()));
+        //LP, Monarch Food
+        String[] laFood = {"LP", "MonarchFood"};
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.EntryFood.class, VIEWS + "PurchaseOrderGeneral_Entry.fxml", keys("Entry", laFood)).withActions(entryActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ConfirmationFood.class, VIEWS + "PurchaseOrderGeneral_Confirmation.fxml", keys("Confirmation", laFood)).withActions(confirmationActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.ApprovalFood.class, VIEWS + "PurchaseOrder_Approval.fxml", keys("Approval", laFood)).withActions(approvalActions()));
+        laScreens.add(ScreenEntry.of(PurchaseOrderIndustryScreens.HistoryFood.class, VIEWS + "PurchaseOrderGeneral_History.fxml", keys("History", laFood)).withActions(historyActions()));
+        return laScreens;
+    }
+
+    private static List<ScreenEntry> generalScreens() {
         return Arrays.asList(
                 ScreenEntry.of(PurchaseOrderGeneral_EntryController.class,
                         VIEWS + "PurchaseOrderGeneral_Entry.fxml",
@@ -61,6 +145,53 @@ public class PurchaseOrderScreens implements ScreenProvider {
                                 ScreenAction.of("RECEIVE", "Receive (forward to Purchase Receiving)"),
                                 ScreenAction.of("ATTACH", "Add / remove attachments"))
                         //a PO picked in the system monitor opens here (retrieveBySystemMonitor)
-                        .withMonitors("Undelivered Purchase Order"));
+                        .withMonitors("Undelivered Purchase Order"),
+                //PO approval (approves confirmed POs) and the PO reports
+                ScreenEntry.of(PurchaseOrder_ApprovalController.class,
+                        VIEWS + "PurchaseOrder_Approval.fxml",
+                        INTEGSYS + "PurchaseOrder_ApprovalController")
+                        .withActions(ScreenAction.of("UPDATE", "Update"),
+                                ScreenAction.of("APPROVE", "Approve"),
+                                ScreenAction.of("RETURN", "Return"),
+                                ScreenAction.of("VOID", "Void"),
+                                ScreenAction.of("PRINT", "Print")),
+                ScreenEntry.of(PurchaseOrderReportsController.class,
+                        VIEWS + "PurchaseOrderReports.fxml",
+                        INTEGSYS + "PurchaseOrderReportsController")
+                        .withActions(ScreenAction.of("PRINT", "Print")),
+                //PO cancellation (cancels the undelivered quantity of approved POs)
+                ScreenEntry.of(POCancellation_EntryController.class,
+                        VIEWS + "POCancellation_Entry.fxml",
+                        INTEGSYS + "POCancellation_EntryController",
+                        INTEGSYS + "POCancellation_EntryControllerCar_SP", INTEGSYS + "POCancellation_EntryControllerLP_Food", INTEGSYS + "POCancellation_EntryControllerMC_SP", INTEGSYS + "POCancellation_EntryControllerMonarch_Food")
+                        .withActions(ScreenAction.of("NEW", "New"),
+                                ScreenAction.of("UPDATE", "Update")),
+                ScreenEntry.of(POCancellation_ConfirmationController.class,
+                        VIEWS + "POCancellation_Confirmation.fxml",
+                        INTEGSYS + "POCancellation_ConfirmationController",
+                        INTEGSYS + "POCancellation_ConfirmationControllerCar_SP", INTEGSYS + "POCancellation_ConfirmationControllerLP_Food", INTEGSYS + "POCancellation_ConfirmationControllerMC_SP", INTEGSYS + "POCancellation_ConfirmationControllerMonarch_Food")
+                        .withActions(ScreenAction.of("UPDATE", "Update"),
+                                ScreenAction.of("CONFIRM", "Confirm"),
+                                ScreenAction.of("VOID", "Void")),
+                //the units' PO cancellation (integsys POCancellation_EntryControllerAppliance / Car / MC / MP, one screen);
+                //SP Car, SP MC, LP and Monarch Food's copies matched the General screens above
+                ScreenEntry.of(POCancellation_EntryControllerAppliance.class,
+                        VIEWS + "POCancellation_EntryAppliance.fxml",
+                        INTEGSYS + "POCancellation_EntryControllerAppliance", INTEGSYS + "POCancellation_EntryControllerCar", INTEGSYS + "POCancellation_EntryControllerMC", INTEGSYS + "POCancellation_EntryControllerMP")
+                        .withActions(ScreenAction.of("NEW", "New"),
+                                ScreenAction.of("UPDATE", "Update")),
+                ScreenEntry.of(POCancellation_ConfirmationControllerCar.class,
+                        VIEWS + "POCancellation_ConfirmationCar.fxml",
+                        INTEGSYS + "POCancellation_ConfirmationControllerAppliance", INTEGSYS + "POCancellation_ConfirmationControllerCar", INTEGSYS + "POCancellation_ConfirmationControllerMC", INTEGSYS + "POCancellation_ConfirmationControllerMP")
+                        .withActions(ScreenAction.of("UPDATE", "Update"),
+                                ScreenAction.of("CONFIRM", "Confirm"),
+                                ScreenAction.of("VOID", "Void")),
+                ScreenEntry.of(POCancellation_HistoryControllerAppliance.class,
+                        VIEWS + "POCancellation_HistoryAppliance.fxml",
+                        INTEGSYS + "POCancellation_HistoryControllerAppliance", INTEGSYS + "POCancellation_HistoryControllerCar", INTEGSYS + "POCancellation_HistoryControllerMC", INTEGSYS + "POCancellation_HistoryControllerMP"),
+                ScreenEntry.of(POCancellation_HistoryController.class,
+                        VIEWS + "POCancellation_History.fxml",
+                        INTEGSYS + "POCancellation_HistoryController",
+                        INTEGSYS + "POCancellation_HistoryControllerCar_SP", INTEGSYS + "POCancellation_HistoryControllerLP_Food", INTEGSYS + "POCancellation_HistoryControllerMC_SP", INTEGSYS + "POCancellation_HistoryControllerMonarch_Food"));
     }
 }

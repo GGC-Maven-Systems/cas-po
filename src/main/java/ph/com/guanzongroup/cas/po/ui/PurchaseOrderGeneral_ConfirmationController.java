@@ -151,7 +151,11 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
     private TextField tfBarcode, tfDescription, tfBrand, tfModel, tfColor, tfCategory, tfInventoryType,
             tfMeasure, tfClass, tfAMC, tfROQ, tfRO, tfBO, tfQOH, tfCost, tfRequestQuantity, tfOrderQuantity;
     @FXML
-    private CheckBox chkbAdvancePayment;
+    private CheckBox chkbAdvancePayment, chkbPreOwned;
+    @FXML
+    private Label lblBarcode, lblDescription, lblBrand, lblModel, lblCategory, lblMeasure, lblVariant;
+    @FXML
+    private TextField tfVariant;
     @FXML
     private TextArea taRemarks;
     @FXML
@@ -235,6 +239,19 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
     /**
      * Initializes the controller class.
      */
+    /** What this industry's screen differs in (integsys had a copy per industry). */
+    private final PurchaseOrderProfile poProfile;
+
+    /** The General screen. */
+    public PurchaseOrderGeneral_ConfirmationController() {
+        this(PurchaseOrderProfile.GENERAL);
+    }
+
+    /** An industry's screen (see PurchaseOrderIndustryScreens). */
+    protected PurchaseOrderGeneral_ConfirmationController(PurchaseOrderProfile foProfile) {
+        poProfile = foProfile;
+    }
+
     @Override
     public void initialize(URL url, ResourceBundle rb) {
         try {
@@ -268,6 +285,10 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
     }
 
     private void initAll() {
+        PurchaseOrderProfileView.apply(poProfile, lblBarcode, tfBarcode, lblDescription, tfDescription,
+                lblBrand, tfBrand, lblModel, tfModel, lblCategory, tfCategory, lblMeasure, tfMeasure,
+                lblVariant, tfVariant, chkbPreOwned);
+        chkbPreOwned.setDisable(true); //shown only (integsys enabled it here but never saved it)
         initButtonsClickActions();
         initTextFieldFocus();
         initTextAreaFocus();
@@ -321,6 +342,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
             tfDiscountRate.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getDiscount().doubleValue()));
             tfDiscountAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getAdditionalDiscount(), true));
             chkbAdvancePayment.setSelected(po().Master().getWithAdvPaym() == true);
+            chkbPreOwned.setSelected(po().Master().getPreOwned());
             tfAdvancePRate.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getDownPaymentRatesPercentage().doubleValue()));
             tfAdvancePAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getDownPaymentRatesAmount(), true));
             tfTotalAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getTranTotal(), true));
@@ -352,6 +374,9 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                 tfCategory.setText(po().Detail(pnTblDetailRow).Inventory().Category().getDescription());
                 tfInventoryType.setText(po().Detail(pnTblDetailRow).Inventory().InventoryType().getDescription());
                 tfMeasure.setText(po().Detail(pnTblDetailRow).Inventory().Measure().getDescription());
+                if (poProfile.isUnits()) {
+                    tfVariant.setText(po().Detail(pnTblDetailRow).Inventory().Variant().getDescription());
+                }
                 tfClass.setText(po().Detail(pnTblDetailRow).InventoryMaster().getInventoryClassification());
                 tfAMC.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Detail(pnTblDetailRow).InventoryMaster().getAverageCost()));
                 tfROQ.setText("0");
@@ -375,7 +400,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                 tfQOH.setText(CustomCommonUtil.setDecimalValueToIntegerFormat(lnQOH));
                 tfCost.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Detail(pnTblDetailRow).getUnitPrice().doubleValue(), true));
                 tfRequestQuantity.setText(CustomCommonUtil.setDecimalValueToIntegerFormat(lnRequestQuantity));
-                tfOrderQuantity.setText(String.valueOf(po().Detail(pnTblDetailRow).getQuantity().intValue()));
+                tfOrderQuantity.setText(poProfile.formatQuantity(po().Detail(pnTblDetailRow).getQuantity().doubleValue()));
             }
         } catch (GuanzonException | SQLException ex) {
             Logger.getLogger(PurchaseOrderGeneral_ConfirmationController.class.getName()).log(Level.SEVERE, null, ex);
@@ -422,7 +447,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                             return;
                         }
                         if (ShowMessageFX.YesNo(null, psFormName, "Do you want to print this transaction?")) {
-                            poJSON = po().printTransaction(PurchaseOrderStaticData.Printing_CARSp_MCSp_General);
+                            poJSON = po().printTransaction(poProfile.getPrintType());
                             if (!"success".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
                             }
@@ -508,7 +533,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
 
                     // Print Transaction Prompt
                     if (ShowMessageFX.YesNo(null, psFormName, "Do you want to print this transaction?")) {
-                        poJSON = po().printTransaction(PurchaseOrderStaticData.Printing_CARSp_MCSp_General);
+                        poJSON = po().printTransaction(poProfile.getPrintType());
                         if (!"success".equals((String) poJSON.get("result"))) {
                             ShowMessageFX.Warning((String) poJSON.get("message"), "Print Purchase Order", null);
                         }
@@ -539,7 +564,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                     }
                     break;
                 case "btnPrint":
-                    poJSON = po().printTransaction(PurchaseOrderStaticData.Printing_CARSp_MCSp_General);
+                    poJSON = po().printTransaction(poProfile.getPrintType());
                     if ("error".equals((String) poJSON.get("result"))) {
                         ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
                     }
@@ -722,7 +747,10 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
 
     /** Searchable-field marks, button shortcuts and the unsaved-changes guard. */
     private void initScreenKeys() {
-        SearchFields.mark(tfSearchSupplier, tfDestination, tfReferenceNo, tfTerm);
+        SearchFields.mark(tfSearchSupplier, tfDestination, tfTerm);
+        if (poProfile.hasProjectLookup()) {
+            SearchFields.mark(tfReferenceNo);
+        }
         ScreenShortcuts.tabOutOf(taRemarks);
         ScreenShortcuts.on(AnchorMain)
                 .add(btnUpdate, "Shortcut+E")
@@ -948,9 +976,10 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
     }
 
     /** Fields whose Enter / F3 opens a search (Tab only moves on). */
-    private static boolean isSearchField(String fsFieldId) {
+    private boolean isSearchField(String fsFieldId) {
         switch (fsFieldId) {
             case "tfReferenceNo":
+                return poProfile.hasProjectLookup();
             case "tfDestination":
             case "tfSearchSupplier":
             case "tfTerm":
@@ -991,6 +1020,9 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                         }
                         switch (txtFieldID) {
                              case "tfReferenceNo":
+                                if (!poProfile.hasProjectLookup()) {
+                                    break; //plain text outside General (integsys industry screens)
+                                }
                                 poJSON = po().SearchProject(lsValue);
                                 if ("error".equals(poJSON.get("result"))) {
                                     ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
@@ -1144,15 +1176,13 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
     }
 
     private void setOrderQuantityToDetail(String fsValue) {
-        if (fsValue.isEmpty()) {
-            fsValue = "0";
-        }
-        if (Integer.parseInt(fsValue) < 0) {
+        double lnQuantity = poProfile.parseQuantity(fsValue);
+        if (lnQuantity < 0) {
             ShowMessageFX.Warning("Invalid Order Quantity", psFormName, null);
-            fsValue = "0";
+            lnQuantity = 0;
         }
         if (pnTblDetailRow < 0) {
-            fsValue = "0";
+            lnQuantity = 0;
             ShowMessageFX.Warning("Invalid row to update.", psFormName, null);
             clearDetailFields();
             int detailCount = po().getDetailCount();
@@ -1160,30 +1190,33 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
         }
         double lnRequestQuantity = 0;
         try {
-            System.out.println("SOURCE CODE: " + po().Detail(pnTblDetailRow).getSouceCode());
             if (PurchaseOrderStatus.SourceCode.POQUOTATION.equals(po().Detail(pnTblDetailRow).getSouceCode())) {
                 lnRequestQuantity = po().Detail(pnTblDetailRow).POQuotationDetail().getQuantity();
             } else {
                 lnRequestQuantity = po().Detail(pnTblDetailRow).InvStockRequestDetail().getApproved();
             }
             if (!po().Detail(pnTblDetailRow).getSouceNo().isEmpty()) {
-                if (Integer.parseInt(fsValue) > lnRequestQuantity) {
+                if (lnQuantity > lnRequestQuantity) {
                     ShowMessageFX.Warning("Invalid order quantity entered. The item is from a stock request, and the order quantity must not be greater than the requested quantity.", psFormName, null);
-                    fsValue = "0";
+                    lnQuantity = 0;
 
                 }
             }
         } catch (GuanzonException | SQLException ex) {
             Logger.getLogger(PurchaseOrderGeneral_ConfirmationController.class.getName()).log(Level.SEVERE, null, ex);
         }
-        po().Detail(pnTblDetailRow).setQuantity(Double.valueOf(fsValue));
-        tfOrderQuantity.setText(String.valueOf(po().Detail(pnTblDetailRow).getQuantity().intValue()));
+        po().Detail(pnTblDetailRow).setQuantity(lnQuantity);
+        tfOrderQuantity.setText(poProfile.formatQuantity(po().Detail(pnTblDetailRow).getQuantity().doubleValue()));
     }
 
     private void initTextFieldPattern() {
         JFXUtil.inputDecimalOnly(tfDiscountRate, tfAdvancePRate);
         JFXUtil.setCommaFormatter(tfCost, tfDiscountAmount, tfAdvancePAmount);
-        CustomCommonUtil.inputIntegersOnly(tfOrderQuantity);
+        if (poProfile.isDecimalQuantity()) {
+            JFXUtil.setCommaFormatter(tfOrderQuantity); //LP, Monarch Food
+        } else {
+            CustomCommonUtil.inputIntegersOnly(tfOrderQuantity);
+        }
     }
 
     private void initDatePickerActions() {
@@ -1328,8 +1361,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
 
     private void clearDetailFields() {
         CustomCommonUtil.setText("", tfBarcode, tfDescription, tfBrand, tfModel,
-                tfColor, tfCategory, tfInventoryType, tfMeasure, tfClass, tfAMC
-        );
+                tfColor, tfCategory, tfInventoryType, tfMeasure, tfClass, tfAMC, tfVariant);
         CustomCommonUtil.setText("0", tfOrderQuantity, tfQOH, tfRequestQuantity, tfBO, tfRO, tfROQ);
         tfCost.setText("0.0000");
     }
@@ -1578,7 +1610,7 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
 
                     for (int lnCtr = 0; lnCtr < detailCount; lnCtr++) {
                         Model_PO_Detail orderDetail = po().Detail(lnCtr);
-                        double lnTotalAmount = orderDetail.getUnitPrice().doubleValue() * orderDetail.getQuantity().intValue();
+                        double lnTotalAmount = orderDetail.getUnitPrice().doubleValue() * orderDetail.getQuantity().doubleValue();
                         grandTotalAmount += lnTotalAmount;
                         double lnRequestQuantity = 0;
                         String status = "0";
@@ -1606,8 +1638,8 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
                                 orderDetail.Inventory().getDescription(),
                                 CustomCommonUtil.setIntegerValueToDecimalFormat(orderDetail.getUnitPrice(), true),
                                 "0",
-                                CustomCommonUtil.setDecimalValueToIntegerFormat(lnRequestQuantity),
-                                CustomCommonUtil.setDecimalValueToIntegerFormat(orderDetail.getQuantity().doubleValue()),
+                                quantityText(lnRequestQuantity),
+                                quantityText(orderDetail.getQuantity().doubleValue()),
                                 CustomCommonUtil.setIntegerValueToDecimalFormat(lnTotalAmount, true),
                                 status
                         ));
@@ -2189,5 +2221,12 @@ public class PurchaseOrderGeneral_ConfirmationController implements Initializabl
         } catch (SQLException | GuanzonException ex) {
             Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
         }
+    }
+
+    /** Quantity in the item table: with decimals for LP / Monarch Food, whole elsewhere. */
+    private String quantityText(double fnValue) {
+        return poProfile.isDecimalQuantity()
+                ? CustomCommonUtil.setIntegerValueToDecimalFormat(fnValue)
+                : CustomCommonUtil.setDecimalValueToIntegerFormat(fnValue);
     }
 }

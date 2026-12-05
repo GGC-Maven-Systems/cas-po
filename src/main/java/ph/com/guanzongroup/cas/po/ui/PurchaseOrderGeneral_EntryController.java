@@ -156,7 +156,11 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
     @FXML
     private Label lblTransactionStatus, lblSource;
     @FXML
-    private CheckBox chkbAdvancePayment;
+    private CheckBox chkbAdvancePayment, chkbPreOwned;
+    @FXML
+    private Label lblBarcode, lblDescription, lblBrand, lblModel, lblCategory, lblMeasure, lblVariant;
+    @FXML
+    private TextField tfVariant;
     @FXML
     private DatePicker dpTransactionDate, dpExpectedDlvrDate;
     @FXML
@@ -237,6 +241,19 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
         poOnClose = foOnClose;
     }
 
+    /** What this industry's screen differs in (integsys had a copy per industry). */
+    private final PurchaseOrderProfile poProfile;
+
+    /** The General screen (integsys PurchaseOrder_Entry). */
+    public PurchaseOrderGeneral_EntryController() {
+        this(PurchaseOrderProfile.GENERAL);
+    }
+
+    /** An industry's screen (see PurchaseOrderIndustryScreens). */
+    protected PurchaseOrderGeneral_EntryController(PurchaseOrderProfile foProfile) {
+        poProfile = foProfile;
+    }
+
     /** The General Inventory Purchase Order controller. */
     private PurchaseOrderGeneral po() {
         return poPurchasingController.PurchaseOrderGeneral();
@@ -276,6 +293,9 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
     }
 
     private void initAll() {
+        PurchaseOrderProfileView.apply(poProfile, lblBarcode, tfBarcode, lblDescription, tfDescription,
+                lblBrand, tfBrand, lblModel, tfModel, lblCategory, tfCategory, lblMeasure, tfMeasure,
+                lblVariant, tfVariant, chkbPreOwned);
         initButtonsClickActions();
         initTextFieldFocus();
         initTextAreaFocus();
@@ -380,6 +400,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
             tfDiscountRate.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getDiscount().doubleValue()));
             tfDiscountAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getAdditionalDiscount(), true));
             chkbAdvancePayment.setSelected(po().Master().getWithAdvPaym() == true);
+            chkbPreOwned.setSelected(po().Master().getPreOwned());
             tfAdvancePRate.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getDownPaymentRatesPercentage().doubleValue()));
             tfAdvancePAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getDownPaymentRatesAmount(), true));
             tfTotalAmount.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Master().getTranTotal(), true));
@@ -402,6 +423,9 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                 String lsStockId = po().Detail(pnTblDetailRow).getStockID();
                 if (lsStockId == null || lsStockId.isEmpty()) {
                     clearDetailFields(); //the empty row for typing: nothing to look up
+                    if (poProfile.searchesBrandModel() && !isEmpty(po().Detail(pnTblDetailRow).getBrandId())) {
+                        tfBrand.setText(po().Detail(pnTblDetailRow).Brand().getDescription()); //brand picked, model not yet
+                    }
                     return;
                 }
                 CustomCommonUtil.setDisable(PurchaseOrderStatus.SourceCode.POQUOTATION.equals(po().Detail(pnTblDetailRow).getSouceCode()),
@@ -415,6 +439,9 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                 tfCategory.setText(po().Detail(pnTblDetailRow).Inventory().Category().getDescription());
                 tfInventoryType.setText(po().Detail(pnTblDetailRow).Inventory().InventoryType().getDescription());
                 tfMeasure.setText(po().Detail(pnTblDetailRow).Inventory().Measure().getDescription());
+                if (poProfile.isUnits()) {
+                    tfVariant.setText(po().Detail(pnTblDetailRow).Inventory().Variant().getDescription());
+                }
                 tfClass.setText(po().Detail(pnTblDetailRow).InventoryMaster().getInventoryClassification());
                 tfAMC.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Detail(pnTblDetailRow).InventoryMaster().getAverageCost()));
                 tfROQ.setText("0");
@@ -440,7 +467,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                 tfQOH.setText(CustomCommonUtil.setDecimalValueToIntegerFormat(lnQOH));
                 tfCost.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(po().Detail(pnTblDetailRow).getUnitPrice().doubleValue(), true));
                 tfRequestQuantity.setText(CustomCommonUtil.setDecimalValueToIntegerFormat(lnRequestQuantity));
-                tfOrderQuantity.setText(String.valueOf(po().Detail(pnTblDetailRow).getQuantity().intValue()));
+                tfOrderQuantity.setText(poProfile.formatQuantity(po().Detail(pnTblDetailRow).getQuantity().doubleValue()));
             }
         } catch (GuanzonException | SQLException ex) {
             Logger.getLogger(PurchaseOrderGeneral_EntryController.class.getName()).log(Level.SEVERE, null, ex);
@@ -551,7 +578,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                     }
 
                     for (int lnCntr = 0; lnCntr <= detailCount - 1; lnCntr++) {
-                        int quantity = po().Detail(lnCntr).getQuantity().intValue();
+                        double quantity = po().Detail(lnCntr).getQuantity().doubleValue(); //LP / Monarch Food order fractions
                         String stockID = po().Detail(lnCntr).getStockID();
 
                         // If any stock ID is empty OR quantity is 0, show an error and prevent saving
@@ -627,7 +654,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
 
                     // Print Transaction Prompt
                     if (ShowMessageFX.YesNo(null, psFormName, "Do you want to print this transaction?")) {
-                        poJSON = po().printTransaction(PurchaseOrderStaticData.Printing_CARSp_MCSp_General);
+                        poJSON = po().printTransaction(poProfile.getPrintType());
                         if (!"success".equals((String) poJSON.get("result"))) {
                             ShowMessageFX.Warning((String) poJSON.get("message"), "Print Purchase Order", null);
                         }
@@ -682,7 +709,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                     }
                     break;
                 case "btnPrint":
-                    poJSON = po().printTransaction(PurchaseOrderStaticData.Printing_CARSp_MCSp_General);
+                    poJSON = po().printTransaction(poProfile.getPrintType());
                     if ("error".equals((String) poJSON.get("result"))) {
                         ShowMessageFX.Warning((String) poJSON.get("message"), psFormName, null);
                     }
@@ -971,7 +998,16 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                 pbFocusHeader = false;
             }
         });
-        SearchFields.mark(tfSupplier, tfDestination, tfReferenceNo, tfTerm, tfBarcode, tfDescription);
+        SearchFields.mark(tfSupplier, tfDestination, tfTerm);
+        if (poProfile.hasProjectLookup()) {
+            SearchFields.mark(tfReferenceNo);
+        }
+        if (poProfile.hasBarcode()) {
+            SearchFields.mark(tfBarcode, tfDescription);
+        }
+        if (poProfile.searchesBrandModel()) {
+            SearchFields.mark(tfBrand, tfModel);
+        }
         //clicking Search keeps the focus (and the typed text) in the field
         btnSearch.setFocusTraversable(false);
         ScreenShortcuts.tabOutOf(taRemarks);
@@ -1032,6 +1068,8 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
 
         tfBarcode.setOnMouseClicked(e -> activeField = tfBarcode);
         tfDescription.setOnMouseClicked(e -> activeField = tfDescription);
+        tfBrand.setOnMouseClicked(e -> activeField = tfBrand);
+        tfModel.setOnMouseClicked(e -> activeField = tfModel);
         tfSupplier.setOnMouseClicked(e -> activeField = tfSupplier);
         tfDestination.setOnMouseClicked(e -> activeField = tfDestination);
         tfTerm.setOnMouseClicked(e -> activeField = tfTerm);
@@ -1193,7 +1231,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
         List<TextField> loTxtField = Arrays.asList(tfAdvancePAmount, tfSupplier,
                 tfReferenceNo, tfTerm, tfDiscountRate, tfDiscountAmount, tfTotalAmount,
                 tfDestination, tfAdvancePRate,
-                tfBarcode, tfDescription,
+                tfBarcode, tfDescription, tfBrand, tfModel,
                 tfBO, tfRO,
                 tfCost, tfOrderQuantity);
 
@@ -1222,6 +1260,20 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
             case "tfTerm":
                 lsLoaded = isEmpty(po().Master().getTermCode()) ? null : po().Master().Term().getDescription();
                 break;
+            case "tfBrand":
+                if (pnTblDetailRow < 0 || pnTblDetailRow >= po().getDetailCount()
+                        || isEmpty(po().Detail(pnTblDetailRow).getBrandId())) {
+                    return false;
+                }
+                lsLoaded = po().Detail(pnTblDetailRow).Brand().getDescription();
+                break;
+            case "tfModel":
+                if (pnTblDetailRow < 0 || pnTblDetailRow >= po().getDetailCount()
+                        || isEmpty(po().Detail(pnTblDetailRow).getStockID())) {
+                    return false;
+                }
+                lsLoaded = po().Detail(pnTblDetailRow).Inventory().Model().getDescription();
+                break;
             case "tfBarcode":
             case "tfDescription":
                 if (pnTblDetailRow < 0 || pnTblDetailRow >= po().getDetailCount()
@@ -1243,9 +1295,13 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
     }
 
     /** Fields whose Enter / F3 opens a search (Tab only moves on). */
-    private static boolean isSearchField(String fsFieldId) {
+    private boolean isSearchField(String fsFieldId) {
         switch (fsFieldId) {
             case "tfReferenceNo":
+                return poProfile.hasProjectLookup();
+            case "tfBrand":
+            case "tfModel":
+                return poProfile.searchesBrandModel();
             case "tfSupplier":
             case "tfDestination":
             case "tfTerm":
@@ -1324,6 +1380,8 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                         //Barcode / Description: search the items of all suppliers
                         if ("tfBarcode".equals(txtFieldID) || "tfDescription".equals(txtFieldID)) {
                             searchItem(lsTxtField, lsValue, "tfBarcode".equals(txtFieldID), false);
+                        } else if ("tfModel".equals(txtFieldID) && poProfile.searchesBrandModel()) {
+                            searchModel(lsValue, false);
                         }
                         event.consume();
                         break;
@@ -1381,18 +1439,27 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
     }
 
     private void setOrderQuantityToDetail(String fsValue) {
-        if (fsValue.isEmpty()) {
-            fsValue = "0";
-        }
-        if (Integer.parseInt(fsValue) < 0) {
+        double lnQuantity = poProfile.parseQuantity(fsValue);
+        if (lnQuantity < 0) {
             ShowMessageFX.Warning("Invalid Order Quantity", psFormName, null);
-            fsValue = "0";
+            lnQuantity = 0;
         }
         if (tfOrderQuantity.isFocused()) {
-            if (tfBarcode.getText().isEmpty()) {
-                ShowMessageFX.Warning("Invalid action, Please enter barcode first. ", psFormName, null);
-                tfBarcode.requestFocus();
-                fsValue = "0";
+            if (poProfile.hasBarcode()) {
+                if (tfBarcode.getText().isEmpty()) {
+                    ShowMessageFX.Warning("Invalid action, Please enter barcode first. ", psFormName, null);
+                    tfBarcode.requestFocus();
+                    lnQuantity = 0;
+                }
+            } else if (!"0007".equals(inventoryTypeOfQuietly(pnTblDetailRow))) {
+                //MC / Car (as integsys): brand, then model
+                if (tfBrand.getText().isEmpty()) {
+                    ShowMessageFX.Warning("Invalid action, Please enter brand first. ", psFormName, null);
+                    lnQuantity = 0;
+                } else if (tfModel.getText().isEmpty()) {
+                    ShowMessageFX.Warning("Invalid action, Please enter brand first then model. ", psFormName, null);
+                    lnQuantity = 0;
+                }
             }
         }
 
@@ -1405,29 +1472,60 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
         }
         double lnRequestQuantity = 0;
         try {
-            System.out.println("SOURCE CODE: " + po().Detail(pnTblDetailRow).getSouceCode());
             if (PurchaseOrderStatus.SourceCode.POQUOTATION.equals(po().Detail(pnTblDetailRow).getSouceCode())) {
                 lnRequestQuantity = po().Detail(pnTblDetailRow).POQuotationDetail().getQuantity();
             } else {
                 lnRequestQuantity = po().Detail(pnTblDetailRow).InvStockRequestDetail().getApproved();
             }
             if (!po().Detail(pnTblDetailRow).getSouceNo().isEmpty()) {
-                if (Integer.parseInt(fsValue) > lnRequestQuantity) {
+                if (lnQuantity > lnRequestQuantity) {
                     ShowMessageFX.Warning("Invalid order quantity entered. The item is from a stock request, and the order quantity must not be greater than the requested quantity.", psFormName, null);
-                    fsValue = "0";
+                    lnQuantity = 0;
                 }
             }
         } catch (GuanzonException | SQLException ex) {
             Logger.getLogger(PurchaseOrderGeneral_EntryController.class.getName()).log(Level.SEVERE, null, ex);
         }
-        po().Detail(pnTblDetailRow).setQuantity(Double.valueOf(fsValue));
-        tfOrderQuantity.setText(String.valueOf(po().Detail(pnTblDetailRow).getQuantity().intValue()));
+        po().Detail(pnTblDetailRow).setQuantity(lnQuantity);
+        tfOrderQuantity.setText(poProfile.formatQuantity(po().Detail(pnTblDetailRow).getQuantity().doubleValue()));
+    }
+
+    /** Quantity in the item table: with decimals for LP / Monarch Food, whole elsewhere. */
+    private String quantityText(double fnValue) {
+        return poProfile.isDecimalQuantity()
+                ? CustomCommonUtil.setIntegerValueToDecimalFormat(fnValue)
+                : CustomCommonUtil.setDecimalValueToIntegerFormat(fnValue);
+    }
+
+    /** The fields the user picks a line's item with (Barcode / Description, Brand / Model). */
+    private TextField[] itemFields() {
+        switch (poProfile.getItemEntry()) {
+            case BRAND_MODEL:
+                return new TextField[]{tfBrand, tfModel};
+            case BARCODE:
+                return new TextField[]{tfBarcode, tfDescription, tfBrand, tfModel};
+            default:
+                return new TextField[]{tfBarcode, tfDescription};
+        }
+    }
+
+    /** Inventory type of a line; empty when it can't be read. */
+    private String inventoryTypeOfQuietly(int fnRow) {
+        try {
+            return fnRow < 0 || fnRow >= po().getDetailCount() ? "" : inventoryTypeOf(fnRow);
+        } catch (GuanzonException | SQLException ex) {
+            return "";
+        }
     }
 
     private void initTextFieldPattern() {
         JFXUtil.inputDecimalOnly(tfDiscountRate, tfAdvancePRate);
         JFXUtil.setCommaFormatter(tfCost, tfDiscountAmount, tfAdvancePAmount);
-        CustomCommonUtil.inputIntegersOnly(tfOrderQuantity);
+        if (poProfile.isDecimalQuantity()) {
+            JFXUtil.setCommaFormatter(tfOrderQuantity); //LP, Monarch Food
+        } else {
+            CustomCommonUtil.inputIntegersOnly(tfOrderQuantity);
+        }
     }
 
     private void initDatePickerActions() {
@@ -1561,6 +1659,14 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
     }
 
     private void initCheckBoxActions() {
+        //Car: the PO is for pre-owned units (integsys PurchaseOrder_EntryCar)
+        chkbPreOwned.setOnAction(event -> {
+            if (isEditing()) {
+                po().Master().setPreOwned(chkbPreOwned.isSelected());
+            } else {
+                chkbPreOwned.setSelected(po().Master().getPreOwned());
+            }
+        });
         chkbAdvancePayment.setOnAction(event -> {
             if (pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE) {
                 poJSON = new JSONObject();
@@ -1642,7 +1748,7 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
 
     private void clearDetailFields() {
         CustomCommonUtil.setText("", tfBarcode, tfDescription, tfBrand, tfModel,
-                tfColor, tfCategory, tfInventoryType, tfMeasure, tfClass, tfAMC
+                tfColor, tfCategory, tfInventoryType, tfMeasure, tfClass, tfAMC, tfVariant
         );
         CustomCommonUtil.setText("0", tfOrderQuantity, tfQOH, tfRequestQuantity, tfBO, tfRO, tfROQ);
         tfCost.setText("0.0000");
@@ -1693,10 +1799,11 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
         CustomCommonUtil.setDisable(!lbShow,
                 dpTransactionDate, tfDestination, taRemarks,
                 dpExpectedDlvrDate, tfReferenceNo, tfTerm,
-                chkbAdvancePayment);
+                chkbAdvancePayment, chkbPreOwned);
 
         CustomCommonUtil.setDisable(true, tfDiscountRate, tfDiscountAmount,
-                tfAdvancePRate, tfAdvancePAmount, tfOrderQuantity, tfBarcode, tfDescription);
+                tfAdvancePRate, tfAdvancePAmount, tfOrderQuantity);
+        CustomCommonUtil.setDisable(true, itemFields());
 
         if (!tfReferenceNo.getText().isEmpty()) {
             dpTransactionDate.setDisable(!lbShow);
@@ -1705,11 +1812,12 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
             try {
                 if (!"0007".equals(inventoryTypeOf(pnTblDetailRow))) {
                     if (pnTblDetailRow != -1) {
-                        CustomCommonUtil.setDisable(!lbShow, tfBarcode, tfDescription);
+                        CustomCommonUtil.setDisable(!lbShow, itemFields());
                     }
                     boolean isSourceNotEmpty = !po().Detail(pnTblDetailRow).getSouceNo().isEmpty();
-                    tfBarcode.setDisable(isSourceNotEmpty);
-                    tfDescription.setDisable(isSourceNotEmpty);
+                    if (isSourceNotEmpty) {
+                        CustomCommonUtil.setDisable(true, itemFields());
+                    }
                 }
                 if (pnTblDetailRow != -1) {
                     CustomCommonUtil.setDisable(!lbShow, tfOrderQuantity);
@@ -1941,8 +2049,8 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
                                 orderDetail.Inventory().getDescription(),
                                 CustomCommonUtil.setIntegerValueToDecimalFormat(orderDetail.getUnitPrice(), true),
                                 "0",
-                                CustomCommonUtil.setDecimalValueToIntegerFormat(lnRequestQuantity),
-                                CustomCommonUtil.setDecimalValueToIntegerFormat(orderDetail.getQuantity().doubleValue()),
+                                quantityText(lnRequestQuantity),
+                                quantityText(orderDetail.getQuantity().doubleValue()),
                                 CustomCommonUtil.setIntegerValueToDecimalFormat(lnTotalAmount, true),
                                 status
                         ));
@@ -2058,12 +2166,17 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
         AutoSuggest.attach(tfSupplier, text -> po().Suggestions().supplier(text), this::pickSupplier);
         AutoSuggest.attach(tfDestination, text -> po().Suggestions().destination(text), this::pickDestination);
         AutoSuggest.attach(tfTerm, text -> po().Suggestions().term(text), this::pickTerm);
-        AutoSuggest.attach(tfReferenceNo, text -> po().Suggestions().project(text), this::pickProject);
-        //General Inventory: the PO's supplier, any industry (as Enter / F3)
-        AutoSuggest.attach(tfBarcode, text -> po().Suggestions().barcode(text, pnTblDetailRow, true, false),
-                picked -> pickItem(picked, tfBarcode, true));
-        AutoSuggest.attach(tfDescription, text -> po().Suggestions().description(text, pnTblDetailRow, true, false),
-                picked -> pickItem(picked, tfDescription, false));
+        if (poProfile.hasProjectLookup()) {
+            AutoSuggest.attach(tfReferenceNo, text -> po().Suggestions().project(text), this::pickProject);
+        }
+        if (poProfile.hasBarcode()) {
+            //the PO's supplier (as Enter / F3); General Inventory any industry, MP / Appliances their own
+            boolean lbByIndustry = poProfile.getItemEntry() == PurchaseOrderProfile.ItemEntry.BARCODE;
+            AutoSuggest.attach(tfBarcode, text -> po().Suggestions().barcode(text, pnTblDetailRow, true, lbByIndustry),
+                    picked -> pickItem(picked, tfBarcode, true));
+            AutoSuggest.attach(tfDescription, text -> po().Suggestions().description(text, pnTblDetailRow, true, lbByIndustry),
+                    picked -> pickItem(picked, tfDescription, false));
+        }
     }
 
     /**
@@ -2075,7 +2188,15 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
             throws SQLException, GuanzonException, CloneNotSupportedException {
         switch (fsFieldId) {
             case "tfReferenceNo":
-                showProject(po().SearchProject(fsValue));
+                if (poProfile.hasProjectLookup()) {
+                    showProject(po().SearchProject(fsValue));
+                }
+                return true;
+            case "tfBrand":
+                searchBrand(fsValue);
+                return true;
+            case "tfModel":
+                searchModel(fsValue, true);
                 return true;
             case "tfSupplier":
                 if (!isExchangingSupplier()) {
@@ -2111,9 +2232,55 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
         if (!isDetailRowSelected()) {
             return;
         }
+        if (poProfile.getItemEntry() == PurchaseOrderProfile.ItemEntry.BARCODE) {
+            //MP / Appliances (integsys PurchaseOrder_EntryMP / _EntryAppliances)
+            showItem(fbBarcode
+                    ? po().SearchBarcode(fsValue, false, pnTblDetailRow, fbBySupplier)
+                    : po().SearchBarcodeDescription(fsValue, false, pnTblDetailRow, fbBySupplier), foField);
+            return;
+        }
         showItem(fbBarcode
                 ? po().SearchBarcodeGeneral(fsValue, true, pnTblDetailRow, fbBySupplier)
                 : po().SearchBarcodeDescriptionGeneral(fsValue, false, pnTblDetailRow, fbBySupplier), foField);
+    }
+
+    /** Units: the brand of the current line (as integsys PurchaseOrder_EntryMC). */
+    private void searchBrand(String fsValue) throws SQLException, GuanzonException {
+        if (!isDetailRowSelected()) {
+            return;
+        }
+        JSONObject loJSON = po().SearchBrand(fsValue, false, pnTblDetailRow);
+        if (!isFound(loJSON, tfBrand)) {
+            return;
+        }
+        tfBrand.setText(po().Detail(pnTblDetailRow).Brand().getDescription());
+        focusDetail(tfModel.getText().isEmpty() ? tfModel : tfOrderQuantity);
+        loadTableDetail();
+        selectTheExistedDetailFromMainTable();
+    }
+
+    /**
+     * Units: the model of the current line's brand, which picks the item.
+     *
+     * @param fbBySupplier only the PO supplier's items (Enter / F3); false for F4
+     */
+    private void searchModel(String fsValue, boolean fbBySupplier) throws SQLException, GuanzonException {
+        if (!isDetailRowSelected()) {
+            return;
+        }
+        JSONObject loJSON = po().SearchModel(fsValue, false, pnTblDetailRow, fbBySupplier);
+        if ("error".equals(loJSON.get("result"))) {
+            ShowMessageFX.Warning((String) loJSON.get("message"), psFormName, null);
+            tfModel.setText("");
+            if (loJSON.get("tableRow") == null) {
+                return;
+            }
+            pnTblDetailRow = (int) loJSON.get("tableRow"); //the item is already on that line
+        }
+        loadTableDetail();
+        loadRecordDetail();
+        initDetailFocus();
+        selectTheExistedDetailFromMainTable();
     }
 
     private void pickSupplier(Suggestion foPicked) {
@@ -2509,20 +2676,22 @@ public class PurchaseOrderGeneral_EntryController implements Initializable, Scre
             if (pnTblDetailRow >= 0) {
                 try {
                     boolean isSourceNotEmpty = !po().Detail(pnTblDetailRow).getSouceNo().isEmpty();
-                    tfBarcode.setDisable(isSourceNotEmpty);
-                    tfDescription.setDisable(isSourceNotEmpty);
+                    CustomCommonUtil.setDisable(isSourceNotEmpty, itemFields());
+                    TextField loFirst = itemFields()[0];
+                    //the item is shown in Barcode (Model for MC / Car)
+                    TextField loShown = poProfile.hasBarcode() ? tfBarcode : tfModel;
 
                     if ("0007".equals(inventoryTypeOf(pnTblDetailRow))) {
-                        CustomCommonUtil.setDisable(false, tfBarcode, tfDescription);
+                        CustomCommonUtil.setDisable(false, itemFields());
                         focusDetail(tfOrderQuantity);
                     }
-                    if (isSourceNotEmpty && !tfBarcode.getText().isEmpty()) {
+                    if (isSourceNotEmpty && !loShown.getText().isEmpty()) {
                         focusDetail(tfOrderQuantity);
                     } else {
-                        if (!tfBarcode.getText().isEmpty() && (pnEditMode == EditMode.UPDATE || pnEditMode == EditMode.ADDNEW)) {
+                        if (!loShown.getText().isEmpty() && (pnEditMode == EditMode.UPDATE || pnEditMode == EditMode.ADDNEW)) {
                             focusDetail(tfOrderQuantity);
                         } else {
-                            focusDetail(tfBarcode);
+                            focusDetail(loFirst);
                         }
                     }
                 } catch (GuanzonException | SQLException ex) {
