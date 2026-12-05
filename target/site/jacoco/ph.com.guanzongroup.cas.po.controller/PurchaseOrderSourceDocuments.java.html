@@ -13,12 +13,12 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.guanzon.appdriver.agent.services.Model;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.Logical;
+import ph.com.guanzongroup.appdriver.agent.services.Model;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.Logical;
 import ph.com.guanzongroup.cas.invx.whse.StockRequest;
 import ph.com.guanzongroup.cas.invx.whse.services.InvWarehouseControllers;
 import ph.com.guanzongroup.cas.invx.whse.status.StockRequestStatus;
@@ -203,8 +203,8 @@ public class PurchaseOrderSourceDocuments {
             double lnOrdered;
 <span class="nc bnc" id="L204" title="All 5 branches missed.">            switch (fsStatus) {</span>
                 case PurchaseOrderStatus.CONFIRMED:
-<span class="nc" id="L206">                    lnOrdered = getOrderedQuantity(fsRequestNo, fsStockId, loRequest.getSourceCode(), true)</span>
-<span class="nc bnc" id="L207" title="All 2 branches missed.">                            + (fbRemoved ? 0 : fnQuantity);</span>
+<span class="nc bnc" id="L206" title="All 2 branches missed.">                    lnOrdered = getOrderedQuantity(fsRequestNo, fsStockId, loRequest.getSourceCode(), true)</span>
+                            + (fbRemoved ? 0 : fnQuantity);
 <span class="nc" id="L208">                    break;</span>
                 case PurchaseOrderStatus.APPROVED:
 <span class="nc" id="L210">                    lnOrdered = loRequest.Detail(lnRow).getPurchase();</span>
@@ -232,8 +232,8 @@ public class PurchaseOrderSourceDocuments {
     /** Quantity ordered by confirmed/approved POs (excluding this PO when fbExcludeThis). */
     private double getOrderedQuantity(String fsSourceNo, String fsStockId, String fsSourceCode, boolean fbExcludeThis)
             throws SQLException {
-<span class="nc" id="L235">        String lsSQL = PurchaseOrderQueries.orderedQuantity(fsSourceNo, fsStockId, fsSourceCode,</span>
-<span class="nc bnc" id="L236" title="All 2 branches missed.">                fbExcludeThis ? poPO.Master().getTransactionNo() : null);</span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">        String lsSQL = PurchaseOrderQueries.orderedQuantity(fsSourceNo, fsStockId, fsSourceCode,</span>
+<span class="nc" id="L236">                fbExcludeThis ? poPO.Master().getTransactionNo() : null);</span>
 <span class="nc" id="L237">        LOG.log(Level.FINE, lsSQL);</span>
 <span class="nc" id="L238">        ResultSet loRS = poGRider.executeQuery(lsSQL);</span>
 <span class="nc bnc" id="L239" title="All 2 branches missed.">        if (loRS == null) {</span>

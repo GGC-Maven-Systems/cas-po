@@ -3,16 +3,16 @@ package ph.com.guanzongroup.cas.po.ui;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.guanzon.appdriver.agent.screen.ScreenAction;
-import org.guanzon.appdriver.agent.screen.ScreenEntry;
-import org.guanzon.appdriver.agent.screen.ScreenProvider;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenAction;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenEntry;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenProvider;
 
 /**
  * The screens cas-po offers to cas-app.
  *
  * <p>
  * Registered in
- * {@code META-INF/services/org.guanzon.appdriver.agent.screen.ScreenProvider}.
+ * {@code META-INF/services/ph.com.guanzongroup.appdriver.agent.screen.ScreenProvider}.
  * The menu keys are the integsys controllers the existing menu rows
  * (xxxSysMenuOthers.sObjectNm) point to, so the same menu opens the old
  * screens in integsys and the new ones in cas-app; the menu tables do not

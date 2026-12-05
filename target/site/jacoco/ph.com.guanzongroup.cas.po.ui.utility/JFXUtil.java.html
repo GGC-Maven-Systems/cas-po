@@ -352,7 +352,7 @@ public final class JFXUtil {
 <span class="nc" id="L352">    }</span>
 
     /** Puts the columns back in their original order when the user drags one. */
-    private static &lt;S&gt; void keepColumnOrder(TableView&lt;S&gt; tableView) {
+    public static &lt;S&gt; void keepColumnOrder(TableView&lt;S&gt; tableView) {
 <span class="nc bnc" id="L356" title="All 2 branches missed.">        if (tableView.getProperties().containsKey(&quot;keepColumnOrder&quot;)) {</span>
 <span class="nc" id="L357">            return;</span>
         }
@@ -534,6 +534,79 @@ public final class JFXUtil {
             }
         }
 <span class="nc" id="L536">        return loImage;</span>
+    }
+
+    // ---- from integsys' JFXUtil, for the PO Reports screen ----
+
+    /** Used in setComboBoxItems(). */
+    public static class Pairs&lt;K, V&gt; {
+
+        public final K key;
+        public final V value;
+
+<span class="nc" id="L547">        public Pairs(K foList, V foComboBox) {</span>
+<span class="nc" id="L548">            this.key = foList;</span>
+<span class="nc" id="L549">            this.value = foComboBox;</span>
+<span class="nc" id="L550">        }</span>
+    }
+
+    /** Sets the items of several combo boxes and selects the first item. */
+    @SafeVarargs
+    public static &lt;T&gt; void setComboBoxItems(Pairs&lt;javafx.collections.ObservableList&lt;T&gt;, javafx.scene.control.ComboBox&lt;T&gt;&gt;... comboPairs) {
+<span class="nc bnc" id="L556" title="All 2 branches missed.">        for (Pairs&lt;javafx.collections.ObservableList&lt;T&gt;, javafx.scene.control.ComboBox&lt;T&gt;&gt; pair : comboPairs) {</span>
+<span class="nc" id="L557">            pair.value.getItems().clear();</span>
+<span class="nc" id="L558">            pair.value.setItems(pair.key);</span>
+<span class="nc bnc" id="L559" title="All 2 branches missed.">            if (!pair.key.isEmpty()) {</span>
+<span class="nc" id="L560">                pair.value.getSelectionModel().select(0);</span>
+            }
+        }
+<span class="nc" id="L563">    }</span>
+
+    /** Sets one action listener on several combo boxes. */
+    public static void setComboBoxActionListener(javafx.event.EventHandler&lt;javafx.event.ActionEvent&gt; listener, javafx.scene.control.ComboBox&lt;?&gt;... comboBoxes) {
+<span class="nc bnc" id="L567" title="All 2 branches missed.">        for (javafx.scene.control.ComboBox&lt;?&gt; cb : comboBoxes) {</span>
+<span class="nc" id="L568">            cb.setOnAction(listener);</span>
+        }
+<span class="nc" id="L570">    }</span>
+
+    /** Lost-focus listener for text fields of one type: passes the field's id and trimmed text. */
+    public static javafx.beans.value.ChangeListener&lt;Boolean&gt; FocusListener(Class&lt;? extends javafx.scene.control.TextInputControl&gt; nodeType,
+            java.util.function.BiConsumer&lt;String, String&gt; onLostFocus) {
+<span class="nc" id="L575">        return (observable, oldValue, newValue) -&gt; {</span>
+<span class="nc" id="L576">            Object bean = ((javafx.beans.property.ReadOnlyBooleanPropertyBase) observable).getBean();</span>
+<span class="nc bnc" id="L577" title="All 2 branches missed.">            if (!nodeType.isInstance(bean)) {</span>
+<span class="nc" id="L578">                return;</span>
+            }
+<span class="nc" id="L580">            javafx.scene.control.TextInputControl control = nodeType.cast(bean);</span>
+<span class="nc" id="L581">            String value = control.getText();</span>
+<span class="nc bnc" id="L582" title="All 2 branches missed.">            if (value == null) {</span>
+<span class="nc" id="L583">                return;</span>
+            }
+<span class="nc bnc" id="L585" title="All 2 branches missed.">            if (!newValue) {</span>
+<span class="nc" id="L586">                onLostFocus.accept(control.getId(), value.trim());</span>
+            }
+<span class="nc" id="L588">        };</span>
+    }
+
+    /** Combo box listener that ignores changes made by code (only a focused combo box reports). */
+    public static &lt;T&gt; javafx.event.EventHandler&lt;javafx.event.ActionEvent&gt; CmbActionListener(ComboBoxListener&lt;T&gt; listener) {
+<span class="nc" id="L593">        return event -&gt; {</span>
+            @SuppressWarnings(&quot;unchecked&quot;)
+<span class="nc" id="L595">            javafx.scene.control.ComboBox&lt;T&gt; comboBox = (javafx.scene.control.ComboBox&lt;T&gt;) event.getSource();</span>
+<span class="nc" id="L596">            javafx.application.Platform.runLater(() -&gt; {</span>
+<span class="nc bnc" id="L597" title="All 2 branches missed.">                if (!comboBox.isFocused()) {</span>
+<span class="nc" id="L598">                    return;</span>
+                }
+<span class="nc bnc" id="L600" title="All 2 branches missed.">                String comboId = comboBox.getId() != null ? comboBox.getId() : &quot;NO_ID&quot;;</span>
+<span class="nc" id="L601">                listener.onChange(comboId, comboBox.getSelectionModel().getSelectedIndex(), comboBox.getSelectionModel().getSelectedItem());</span>
+<span class="nc" id="L602">            });</span>
+<span class="nc" id="L603">        };</span>
+    }
+
+    @FunctionalInterface
+    public interface ComboBoxListener&lt;T&gt; {
+
+        void onChange(String comboId, int selectedIndex, T selectedValue);
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

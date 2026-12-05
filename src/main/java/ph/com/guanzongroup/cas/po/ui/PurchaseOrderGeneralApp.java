@@ -18,10 +18,10 @@ import javafx.scene.Scene;
 import javafx.scene.control.ChoiceDialog;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.RecordStatus;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.RecordStatus;
 
 /**
  * Runs the General Inventory Purchase Order screens on their own, for testing

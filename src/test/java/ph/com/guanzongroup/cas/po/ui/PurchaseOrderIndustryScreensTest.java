@@ -8,7 +8,7 @@ import static org.junit.Assert.assertTrue;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
-import org.guanzon.appdriver.agent.screen.ScreenEntry;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenEntry;
 import org.junit.Test;
 import ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData;
 

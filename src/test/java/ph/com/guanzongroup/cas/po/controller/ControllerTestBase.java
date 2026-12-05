@@ -6,9 +6,9 @@ import static ph.com.guanzongroup.cas.po.controller.TestKit.smart;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.constant.EditMode;
-import org.guanzon.appdriver.constant.UserRight;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.constant.UserRight;
 import org.junit.Before;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Detail;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Master;

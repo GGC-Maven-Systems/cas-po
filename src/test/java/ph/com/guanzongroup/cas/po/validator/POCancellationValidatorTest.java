@@ -10,7 +10,7 @@ import static ph.com.guanzongroup.cas.po.validator.PurchaseOrderTestData.driver;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import org.guanzon.appdriver.iface.GValidator;
+import ph.com.guanzongroup.appdriver.iface.GValidator;
 import org.json.simple.JSONObject;
 import org.junit.Test;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Cancellation_Detail;

@@ -1,4 +1,4 @@
-# Created at 2026-12-01T05:57:25.331
+# Created at 2026-12-05T16:26:55.353
 Boot Manifest-JAR contains absolute paths in classpath 'D:\Guanzon\GMC SEG Folder - Maven\cas-po\target\test-classes'
 Hint: <argLine>-Djdk.net.URLClassPath.disableClassPathURLCheck=true</argLine>
 'other' has different root

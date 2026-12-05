@@ -1,8 +1,8 @@
 package ph.com.guanzongroup.cas.po.ui;
 
 import java.util.ServiceLoader;
-import org.guanzon.appdriver.agent.screen.ScreenEntry;
-import org.guanzon.appdriver.agent.screen.ScreenProvider;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenEntry;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenProvider;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
@@ -52,7 +52,7 @@ public class PurchaseOrderScreensTest {
             String lsSource = new String(java.nio.file.Files.readAllBytes(
                     new java.io.File(loDir, entry.getControllerClass().getSimpleName() + ".java").toPath()), "UTF-8");
             java.util.Set<String> laDeclared = new java.util.TreeSet<>();
-            for (org.guanzon.appdriver.agent.screen.ScreenAction action : entry.getActions()) {
+            for (ph.com.guanzongroup.appdriver.agent.screen.ScreenAction action : entry.getActions()) {
                 laDeclared.add(action.getKey());
             }
             java.util.Set<String> laUsed = new java.util.TreeSet<>();

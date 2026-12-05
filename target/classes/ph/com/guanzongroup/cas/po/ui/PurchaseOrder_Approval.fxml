@@ -206,6 +206,7 @@
                                                                 <TextField fx:id="tfDiscountAmount" alignment="CENTER_RIGHT" maxWidth="1.7976931348623157E308" GridPane.columnIndex="12" GridPane.rowIndex="6"/>
                                                                 <TextField fx:id="tfAdvancePRate" alignment="CENTER_RIGHT" maxWidth="1.7976931348623157E308" GridPane.columnIndex="12" GridPane.rowIndex="7"/>
                                                                 <TextField fx:id="tfAdvancePAmount" alignment="CENTER_RIGHT" maxWidth="1.7976931348623157E308" prefWidth="139.0" GridPane.columnIndex="12" GridPane.rowIndex="8"/>
+                                                                <CheckBox fx:id="chkbPreOwned" managed="false" mnemonicParsing="false" text="Pre-Owned" visible="false" GridPane.columnIndex="10" GridPane.rowIndex="2"/>
                                                                 <CheckBox fx:id="chkbAdvancePayment" mnemonicParsing="false" text="w/ Adv Rate(%)" GridPane.columnIndex="10" GridPane.rowIndex="7"/>
                                                                 <TextField fx:id="tfNetAmount" alignment="CENTER_RIGHT" disable="true" editable="false" maxWidth="1.7976931348623157E308" style="-fx-font-weight: bold;" GridPane.columnIndex="12" GridPane.rowIndex="9"/>
                                                                 <Label text="Disc. Rate (%)" GridPane.columnIndex="10" GridPane.rowIndex="5"/>
@@ -261,9 +262,9 @@
                                                                 <RowConstraints maxHeight="-Infinity" minHeight="-Infinity" prefHeight="28.0" vgrow="SOMETIMES"/>
                                                             </rowConstraints>
                                                             <children>
-                                                                <Label text="Category" GridPane.columnIndex="4" GridPane.rowIndex="3"/>
-                                                                <Label text="Barcode"/>
-                                                                <Label text="Description" GridPane.rowIndex="1"/>
+                                                                <Label fx:id="lblCategory" text="Category" GridPane.columnIndex="4" GridPane.rowIndex="3"/>
+                                                                <Label fx:id="lblBarcode" text="Barcode"/>
+                                                                <Label fx:id="lblDescription" text="Description" GridPane.rowIndex="1"/>
                                                                 <TextField fx:id="tfBarcode" disable="true" editable="false" GridPane.columnIndex="2"/>
                                                                 <TextField fx:id="tfDescription" disable="true" editable="false" maxWidth="1.7976931348623157E308" minWidth="-Infinity" GridPane.columnIndex="2" GridPane.columnSpan="5" GridPane.rowIndex="1"/>
                                                                 <TextField fx:id="tfOrderQuantity" alignment="CENTER_RIGHT" GridPane.columnIndex="18" GridPane.rowIndex="5"/>
@@ -279,11 +280,13 @@
                                                                         <Font name="System Bold" size="12.0"/>
                                                                     </font>
                                                                 </Label>
-                                                                <Label text="Brand" GridPane.rowIndex="3"/>
+                                                                <Label fx:id="lblBrand" text="Brand" GridPane.rowIndex="3"/>
                                                                 <TextField fx:id="tfCategory" disable="true" editable="false" GridPane.columnIndex="6" GridPane.rowIndex="3"/>
-                                                                <Label text="Model" GridPane.rowIndex="4"/>
+                                                                <Label fx:id="lblVariant" managed="false" text="Variant" visible="false" GridPane.columnIndex="4" GridPane.rowIndex="3"/>
+                                                                <TextField fx:id="tfVariant" disable="true" editable="false" managed="false" visible="false" GridPane.columnIndex="6" GridPane.rowIndex="3"/>
+                                                                <Label fx:id="lblModel" text="Model" GridPane.rowIndex="4"/>
                                                                 <Label text="Color" GridPane.rowIndex="5"/>
-                                                                <Label text="Measure" GridPane.columnIndex="4" GridPane.rowIndex="5"/>
+                                                                <Label fx:id="lblMeasure" text="Measure" GridPane.columnIndex="4" GridPane.rowIndex="5"/>
                                                                 <TextField fx:id="tfColor" disable="true" editable="false" GridPane.columnIndex="2" GridPane.rowIndex="5"/>
                                                                 <TextField fx:id="tfMeasure" disable="true" editable="false" GridPane.columnIndex="6" GridPane.rowIndex="5"/>
                                                                 <Label text="AMC" GridPane.columnIndex="8" GridPane.rowIndex="4"/>

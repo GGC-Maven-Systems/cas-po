@@ -30,8 +30,8 @@ import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
 import net.sf.jasperreports.swing.JRViewer;
 import net.sf.jasperreports.swing.JRViewerToolbar;
 import net.sf.jasperreports.view.JasperViewer;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.constant.Logical;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.constant.Logical;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Detail;
 import ph.com.guanzongroup.cas.po.model.Model_PO_Master;
 import ph.com.guanzongroup.cas.po.status.PurchaseOrderStaticData;
@@ -110,8 +110,8 @@ public class PurchaseOrderPrinter {
     /** JRXML for the summary (true) or detailed (false) report. */
     protected String getReportTemplatePath(boolean fbSummarized) {
 <span class="nc bnc" id="L112" title="All 2 branches missed.">        return configPath() + (fbSummarized</span>
-<span class="nc" id="L113">                ? &quot;/reports/PurchaseOrderSummary.jrxml&quot;</span>
-<span class="nc" id="L114">                : &quot;/reports/PurchaseOrderSummaryDetail.jrxml&quot;);</span>
+                ? &quot;/reports/PurchaseOrderSummary.jrxml&quot;
+                : &quot;/reports/PurchaseOrderSummaryDetail.jrxml&quot;);
     }
 
     // =====================================================================
